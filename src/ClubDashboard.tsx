@@ -211,7 +211,7 @@ export function ClubDashboard({userId,pushTarget,onPushOpened,client,club,chatRe
   }else{const rows=await createClubEvents(client,club,{...fields,date,time,count,selectedDates},notify_people);setData(s=>({...s,events:[...s.events,...rows].sort((a,b)=>a.starts_at.localeCompare(b.starts_at))}));if(rows[0])confirmSavedEvent(rows[0],rows.length,false);}
  },'',true,error=>{
   const detail=error instanceof Error?error.message:'';
-  setEventSaveError(!/migraci 05[56]/.test(detail)&&/migrac|načíst|připojení|uložit|nepodařilo změnit/i.test(detail)
+  setEventSaveError(/^(?:(?:Tréninky|Událost|Závod) se nepodařilo (?:uložit|vytvořit|změnit)|Data klubu nelze načíst)/i.test(detail)
    ?'Událost se nepodařilo uložit. Údaje zůstaly ve formuláři. Zkontrolujte připojení a zkuste uložení znovu.'
    :detail||'Událost se nepodařilo uložit. Zkuste to znovu.');
  });

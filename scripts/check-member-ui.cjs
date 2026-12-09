@@ -382,7 +382,15 @@ const events=[{...base,id:'50000000-0000-4000-8000-000000000001',name:'Fiktivní
       await p.setViewportSize({width,height:900});
       for(const view of ['Měsíc','Týden','Seznam']){
        await calendar.getByRole('group',{name:'Zobrazení kalendáře',exact:true}).getByRole('button',{name:view,exact:true}).click();
-       const entries=calendar.locator(view==='Seznam'?'.calendar-agenda-list .agenda-entry':'.calendar-event');
+       const compactMonth=view==='Měsíc'&&width<=359;
+       if(compactMonth){
+        const day=calendar.getByRole('button',{name:'Zobrazit den 2026-10-14',exact:true});
+        assert(await day.locator('.calendar-day-count').isVisible());
+        assert((await day.boundingBox()).height>=44);
+        await day.click();
+        assert(await calendar.locator('.day-agenda h3').evaluate(el=>document.activeElement===el),'Focus follows the selected day');
+       }
+       const entries=calendar.locator(compactMonth?'.day-agenda .agenda-entry':view==='Seznam'?'.calendar-agenda-list .agenda-entry':'.calendar-event');
        const training=entries.filter({hasText:'Fiktivní společný trénink'}).first();
        const race=entries.filter({hasText:'Fiktivní pozvaný závod'}).first();
        await training.waitFor();assert.equal(await training.locator('.calendar-sport-icon').getAttribute('data-training-icon'),'trail');

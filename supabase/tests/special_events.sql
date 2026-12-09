@@ -34,4 +34,25 @@ do $$begin
  exception when check_violation then null;
  end;
 end$$;
+select public.update_event_with_notice(
+ '20000000-0000-4000-8000-000000000001',
+ (select id from public.events where training_icon='training-camp'),
+ '{"duration_minutes":3060}'
+);
+select public.update_event_with_notice(
+ '20000000-0000-4000-8000-000000000001',
+ (select id from public.events where training_icon='training-camp'),
+ '{"duration_minutes":3060}'
+);
+select public.update_event_with_notice(
+ '20000000-0000-4000-8000-000000000001',
+ (select id from public.events where training_icon='social-event'),
+ '{"duration_minutes":120}'
+);
+reset role;
+do $$begin
+ if (select count(*) from public.event_change_notices)<>2
+  or not exists(select 1 from public.event_change_notices where body like '%Konec:%→%')
+ then raise exception 'Expected one end change notice in addition to the creation notice'; end if;
+end$$;
 rollback;

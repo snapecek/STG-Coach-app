@@ -280,6 +280,43 @@ const events=[{...base,id:'50000000-0000-4000-8000-000000000001',name:'Fiktivní
    }
    await v.c.close();console.log('PASS event changes: default notification, silent opt-out, cancellation, member inbox/read/reload/open and 320/390/1440px');return;
   }
+  if(process.env.STG_VERCEL_GUIDELINES_ONLY==='1'){
+   const v=await context('coach'),p=v.page;
+   await p.goto(appUrl);
+   const skip=p.getByRole('link',{name:'Přeskočit na hlavní obsah'});
+   await p.getByRole('button',{name:'Vstup pro betatestery',exact:true}).waitFor();
+   await p.keyboard.press('Tab');
+   assert(await skip.evaluate(el=>document.activeElement===el),'Skip link is the first keyboard stop');
+   await skip.press('Enter');
+   assert(await p.locator('main#main-content').evaluate(el=>document.activeElement===el));
+   await login(p);
+   await skip.focus();await skip.press('Enter');
+   assert(await p.locator('main.workspace-scroll').evaluate(el=>document.activeElement===el));
+   await p.getByRole('navigation').getByRole('button',{name:'Kalendář',exact:true}).filter({visible:true}).first().click();
+   await p.locator('.day-agenda .agenda-entry').filter({hasText:events[0].name}).click();
+   const dialog=p.getByRole('dialog',{name:events[0].name,exact:true});
+   const info=dialog.getByRole('tab',{name:'Informace',exact:true}),chat=dialog.getByRole('tab',{name:'Chat',exact:true});
+   await info.focus();
+   await info.press('End');
+   const last=dialog.getByRole('tab').last();
+   assert(await last.evaluate(el=>document.activeElement===el));
+   await last.press('ArrowLeft');
+   assert(await chat.evaluate(el=>document.activeElement===el));
+   assert.equal(await chat.getAttribute('aria-selected'),'false');
+   assert.equal(await dialog.getByRole('region',{name:'Chat události',exact:true}).count(),0);
+   const chatPanel=dialog.locator('#event-chat');
+   assert.equal(await chatPanel.getAttribute('hidden'),'');
+   await chat.press('Enter');
+   await dialog.getByRole('region',{name:'Chat události',exact:true}).waitFor();
+   assert.equal(await chat.getAttribute('aria-selected'),'true');
+   await chat.press('Home');
+   assert(await info.evaluate(el=>document.activeElement===el));
+   await info.press('Space');
+   assert.equal(await info.getAttribute('aria-selected'),'true');
+   assert.equal(await chat.getAttribute('tabindex'),'-1');
+   await v.c.close();
+   console.log('PASS web guidelines: public/club skip links, roving tabs, manual chat activation, and stable accessible panel');return;
+  }
   if(process.env.STG_EVENT_WINDOW_ONLY==='1'){
    for(const role of ['member','coach']){
     const v=await context(role,false,false,false,true),p=v.page,state=v.state();p.setDefaultTimeout(12000);
@@ -1090,8 +1127,10 @@ const events=[{...base,id:'50000000-0000-4000-8000-000000000001',name:'Fiktivní
    // External event updates refresh on schedule and do not close the open detail.
    coach.state().events.find(e=>e.id===events[0].id).place='Nové místo z jiného zařízení';await p.clock.fastForward(30000);await dialog.getByText('Nové místo z jiného zařízení',{exact:true}).waitFor();
    await dialog.getByRole('button',{name:'Upravit',exact:true}).click();await p.getByLabel('Název',{exact:true}).fill('Rozepsaný název');const before=coach.calls.filter(c=>c.path.endsWith('/events')&&c.method==='GET').length;await p.clock.fastForward(60000);assert.equal(await p.getByLabel('Název',{exact:true}).inputValue(),'Rozepsaný název');assert.equal(coach.calls.filter(c=>c.path.endsWith('/events')&&c.method==='GET').length,before,'Pause background event loads while editing');await p.getByRole('button',{name:'Zrušit',exact:true}).click();await p.getByRole('button',{name:'Zahodit změny',exact:true}).click();
+   // Cancelling the calendar editor returns to the original detail.
+   await dialog.waitFor();
    // A draft in the journal is protected even though its form key includes server values.
-   await p.locator('.calendar-event').filter({hasText:events[0].name}).click();await p.getByRole('tab',{name:'Deník',exact:true}).click();await p.getByLabel('Skutečný průběh a poznámky',{exact:true}).fill('Rozepsané vyhodnocení');coach.state().events.find(e=>e.id===events[0].id).actual_notes='Cizí uložené vyhodnocení';await p.clock.fastForward(10000);assert.equal(await p.getByLabel('Skutečný průběh a poznámky',{exact:true}).inputValue(),'Rozepsané vyhodnocení');await p.getByRole('button',{name:'Zavřít',exact:true}).click();await p.getByRole('button',{name:'Zahodit změny',exact:true}).click();
+   await dialog.getByRole('tab',{name:'Deník',exact:true}).click();await p.getByLabel('Skutečný průběh a poznámky',{exact:true}).fill('Rozepsané vyhodnocení');coach.state().events.find(e=>e.id===events[0].id).actual_notes='Cizí uložené vyhodnocení';await p.clock.fastForward(10000);assert.equal(await p.getByLabel('Skutečný průběh a poznámky',{exact:true}).inputValue(),'Rozepsané vyhodnocení');await p.getByRole('button',{name:'Zavřít',exact:true}).click();await p.getByRole('button',{name:'Zahodit změny',exact:true}).click();
    // Newly created events appear for a member, and attendance changes remain on the same tab.
    const memberView=await context('member'),q=memberView.page;q.setDefaultTimeout(30000);await login(q);await q.getByRole('heading',{name:'Dnes',exact:true}).waitFor();const fresh={...events[0],id:'50000000-0000-4000-8000-000000000009',name:'Nový trénink z jiného zařízení',starts_at:new Date(Date.now()+3600000).toISOString()};memberView.state().events.push(fresh);await q.clock.fastForward(30000);await q.getByRole('heading',{name:fresh.name,exact:true}).waitFor();await openMemberEvent(q,events[0]);const md=q.getByRole('dialog',{name:events[0].name,exact:true});assert.equal(await md.locator('.event-location-section:visible,.member-training-plan:visible,.detail-facts:visible').count(),0);assert.equal(await md.getByRole('region',{name:'Chat události',exact:true}).count(),0);memberView.state().participation.find(x=>x.event_id===events[0].id).response='maybe';await q.clock.fastForward(30000);await q.waitForFunction(()=>document.querySelector('[aria-label="Moje odpověď Fiktivní společný trénink"] button.maybe')?.getAttribute('aria-pressed')==='true');assert.equal(await md.getByRole('tab',{name:'Účast',exact:true}).getAttribute('aria-selected'),'true');await md.getByRole('tab',{name:'Chat',exact:true}).click();await md.getByRole('region',{name:'Chat události',exact:true}).waitFor();
    for(const width of [320,390,1440]){await q.setViewportSize({width,height:1000});assert(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await q.screenshot({path:'/tmp/trenomi-event-tabs-'+width+'.png'})}

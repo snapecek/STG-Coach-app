@@ -3,15 +3,16 @@ import './beta-welcome.css';
 
 export function BetaWelcome({onEnter}:{onEnter:()=>void}){
  return <div className="beta-welcome" id="top">
-  <header className="beta-header"><a href="#top" aria-label="Trenomi – úvod"><img src="/brand/trenomi-logo-dark.svg" width="183" height="50" alt="Trenomi"/></a><button className="beta-login-link" onClick={onEnter}>Přihlášení <ArrowRight size={16}/></button></header>
-  <main>
+  <a className="skip-link" href="#main-content">Přeskočit na hlavní obsah</a>
+  <header className="beta-header"><a href="#top" aria-label="Trenomi – úvod"><img src="/brand/trenomi-logo-dark.svg" width="183" height="50" alt="Trenomi" fetchPriority="high"/></a><button className="beta-login-link" onClick={onEnter}>Přihlášení <ArrowRight size={16}/></button></header>
+  <main id="main-content" tabIndex={-1}>
    <section className="beta-hero" aria-labelledby="beta-title">
     <div className="beta-hero-copy"><h1 id="beta-title">Tréninky a klub<br/><em>na jednom místě.</em></h1><p className="beta-lead">Kalendář tréninků, účast členů, deník a klubová komunikace pro trenéry i sportovce.</p>
      <div className="beta-status"><span className="beta-pill">BETA</span><div><h2>Právě beta testujeme.</h2><p>Nyní pro pozvané uživatele. Brzy veřejně.</p></div></div>
      <button className="beta-primary" onClick={onEnter}>Vstup pro betatestery <ArrowRight size={18}/></button>
     </div>
     <figure className="beta-product"><div className="beta-product-glow"/>
-     <div className="beta-app-window" aria-hidden="true"><div className="beta-window-top"><img src="/brand/trenomi-symbol-dark.svg" width="25" height="25" alt=""/><b>Trenomi</b><span>Tvůj sportovní klub</span><Bell size={16}/></div>
+     <div className="beta-app-window" aria-hidden="true"><div className="beta-window-top"><img src="/brand/trenomi-symbol-dark.svg" width="25" height="25" alt=""/><b translate="no">Trenomi</b><span>Tvůj sportovní klub</span><Bell size={16}/></div>
       <div className="beta-app-body"><div className="beta-app-heading"><strong>Týden v klubu</strong><CalendarDays size={20}/></div>
        <div className="beta-week">{['Po','Út','St','Čt','Pá','So','Ne'].map((day,index)=><div className={index===1?'selected':''} key={day}><span>{day}</span><b>{index+12}</b>{[1,3,5].includes(index)&&<i/>}</div>)}</div>
        <div className="beta-example-event"><div className="beta-example-icon"><Dumbbell size={24}/></div><div><small>ÚTERÝ · 18:00</small><strong>Společný trénink</strong><span><MapPin size={12}/> Park · 60 minut</span></div><ArrowRight size={18}/></div>

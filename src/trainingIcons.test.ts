@@ -11,7 +11,7 @@ describe('Ikony tréninků',()=>{
   expect(resolveTrainingIcon({type:'Plavání'})).toBe('swimming');
  });
  it('odmítne neznámou ikonu před zápisem; zachová rozlišení vynechat/resetovat',()=>{
-  expect(()=>validateTrainingIcon('<svg>')).toThrow();expect(trainingIconFields(undefined)).toEqual({});expect(trainingIconFields(null)).toEqual({training_icon:null});expect(trainingIcons).toHaveLength(26);expect(new Set(trainingIcons.map(([id])=>id)).size).toBe(26);
+  expect(()=>validateTrainingIcon('<svg>')).toThrow();expect(trainingIconFields(undefined)).toEqual({});expect(trainingIconFields(null)).toEqual({training_icon:null});expect(trainingIcons).toHaveLength(28);expect(new Set(trainingIcons.map(([id])=>id)).size).toBe(28);
  });
  it('událost si zachová kopii ikony po změně šablony',()=>{
   const t={id:'t',club_id:'c',name:'Trénink',type:'Běh',place:'Park',minutes:60,plan:'',training_icon:'stopwatch' as const};

@@ -4,6 +4,8 @@ import {createPortal} from 'react-dom';
 import {X} from 'lucide-react';
 import {trainingIcons,atlasTrainingIcons,normalizeTrainingIcon,resolveTrainingIcon,type TrainingIconId,type TrainingIconChoice} from './trainingIcons';
 
+const selectableSportIcons=trainingIcons.filter(([id])=>id!=='training-camp'&&id!=='social-event');
+
 export function TrainingIcon({id,className=''}:{id:TrainingIconId;className?:string}){
  const index=atlasTrainingIcons.findIndex(([key])=>key===id),special=id==='ocr'||id==='trail';
  const standalone=['triathlon','run-workout','hiit','kettlebell','training-camp','social-event'].includes(id);
@@ -24,7 +26,7 @@ function SportIconDialog({choice,label,onChoose,onClose}:{choice:TrainingIconCho
   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}
  }}>
   <header><h2>Vybrat ikonu</h2><button type="button" autoFocus aria-label="Zavřít výběr ikon" onClick={onClose}><X size={20}/></button></header>
-  <div className="template-icon-dialog-body"><div className="training-icon-modes"><button type="button" aria-pressed={choice===null} onClick={()=>onChoose(null)}>Automaticky dle zaměření</button><button type="button" aria-pressed={choice==='none'} onClick={()=>onChoose('none')}>Bez ikony / vodoznaku</button></div><div className="training-icon-grid" role="group" aria-label={label}>{trainingIcons.map(([id,label])=><button key={id} type="button" data-icon-choice={id} aria-label={'Ikona '+label} aria-pressed={choice===id} onClick={()=>onChoose(id)}><TrainingIcon id={id}/><span>{label}</span></button>)}</div></div>
+  <div className="template-icon-dialog-body"><div className="training-icon-modes"><button type="button" aria-pressed={choice===null} onClick={()=>onChoose(null)}>Automaticky dle zaměření</button><button type="button" aria-pressed={choice==='none'} onClick={()=>onChoose('none')}>Bez ikony / vodoznaku</button></div><div className="training-icon-grid" role="group" aria-label={label}>{selectableSportIcons.map(([id,label])=><button key={id} type="button" data-icon-choice={id} aria-label={'Ikona '+label} aria-pressed={choice===id} onClick={()=>onChoose(id)}><TrainingIcon id={id}/><span>{label}</span></button>)}</div></div>
  </dialog>,document.body);
 }
 export function TrainingIconPicker({initial,value,onChange,type:initialType,context='template',kind='training'}:{initial?:TrainingIconChoice;value?:TrainingIconChoice;onChange?:(choice:TrainingIconChoice)=>void;type:string;context?:'template'|'event';kind?:'training'|'race'}){

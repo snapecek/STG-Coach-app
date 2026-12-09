@@ -53,4 +53,43 @@ delete from participation where event_id='50000000-0000-4000-8000-000000000002';
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003"}',true);
 do $$begin if exists(select 1 from list_chat_mentions('20000000-0000-4000-8000-000000000001')) then raise exception 'FAIL revoked event inbox';end if;end $$;
+-- Bulk inbox mutations use the same permissions as individual actions.
+reset role;
+insert into events(id,club_id,name,starts_at,place,type,duration_minutes) values
+ ('50000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001','Ukončený trénink',now()-interval '2 hours','Park','Běh',60),
+ ('50000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000001','Probíhající soustředění',now()-interval '1 day','Park','Soustředění',2880);
+insert into event_change_notices(club_id,event_id,user_id,title,body)
+select e.club_id,e.id,u.id,e.name,e.name
+from events e cross join auth.users u
+where e.id in ('50000000-0000-4000-8000-000000000003','50000000-0000-4000-8000-000000000004')
+ and u.id in ('10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003');
+update chat_mentions set read_at=null where message_id=current_setting('test.message')::bigint;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002"}',true);
+do $$begin
+ begin perform read_notification_inbox('20000000-0000-4000-8000-000000000002',true);raise exception 'FAIL foreign bulk inbox';exception when insufficient_privilege then null;end;
+end $$;
+select read_notification_inbox('20000000-0000-4000-8000-000000000001');
+do $$begin
+ if exists(select 1 from list_chat_mentions('20000000-0000-4000-8000-000000000001'))
+ or exists(select 1 from list_event_change_notices('20000000-0000-4000-8000-000000000001')) then
+  raise exception 'FAIL bulk inbox left unread notifications';
+ end if;
+end $$;
+reset role;
+do $$begin
+ if (select count(*) from event_change_notices)<>4 then raise exception 'FAIL read action deleted notices';end if;
+end $$;
+set local role authenticated;
+select read_notification_inbox('20000000-0000-4000-8000-000000000001',true);
+reset role;
+do $$begin
+ if (select count(*) from event_change_notices)<>3
+ or exists(select 1 from event_change_notices where user_id='10000000-0000-4000-8000-000000000002' and title='Ukončený trénink')
+ or not exists(select 1 from event_change_notices where user_id='10000000-0000-4000-8000-000000000002' and title='Probíhající soustředění' and read_at is not null)
+ or (select count(*) from event_change_notices where user_id='10000000-0000-4000-8000-000000000003' and read_at is null)<>2
+ or not exists(select 1 from chat_mentions where message_id=current_setting('test.message')::bigint and read_at is not null) then
+  raise exception 'FAIL bulk inbox cleanup scope';
+ end if;
+end $$;
 rollback;

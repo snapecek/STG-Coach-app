@@ -927,3 +927,18 @@ html[data-theme="light"] button.studio-entry{background:linear-gradient(110deg,v
 .type-color-actions{display:flex;flex-wrap:wrap;gap:8px;margin-block-start:12px}
 .event-save-notice{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .event-save-notice:focus-visible,.calendar-editor:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+
+.skip-link{
+ position:fixed;
+ inset-block-start:max(8px,env(safe-area-inset-top));
+ inset-inline-start:max(8px,env(safe-area-inset-left));
+ z-index:100;
+ padding:10px 14px;
+ background:var(--surface);
+ color:var(--text,#f0f2f5);
+ transform:translateY(calc(-100% - max(8px,env(safe-area-inset-top))));
+}
+.skip-link:focus-visible{transform:none;outline:2px solid currentColor;outline-offset:2px}
+#main-content:focus-visible{outline:2px solid var(--orange);outline-offset:-3px}
+.detail-tabs button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+.detail-tabs button,.skip-link{touch-action:manipulation}

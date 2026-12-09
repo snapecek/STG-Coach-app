@@ -280,6 +280,43 @@ const events=[{...base,id:'50000000-0000-4000-8000-000000000001',name:'Fiktivní
    }
    await v.c.close();console.log('PASS event changes: default notification, silent opt-out, cancellation, member inbox/read/reload/open and 320/390/1440px');return;
   }
+  if(process.env.STG_VERCEL_GUIDELINES_ONLY==='1'){
+   const v=await context('coach'),p=v.page;
+   await p.goto(appUrl);
+   const skip=p.getByRole('link',{name:'Přeskočit na hlavní obsah'});
+   await p.getByRole('button',{name:'Vstup pro betatestery',exact:true}).waitFor();
+   await p.keyboard.press('Tab');
+   assert(await skip.evaluate(el=>document.activeElement===el),'Skip link is the first keyboard stop');
+   await skip.press('Enter');
+   assert(await p.locator('main#main-content').evaluate(el=>document.activeElement===el));
+   await login(p);
+   await skip.focus();await skip.press('Enter');
+   assert(await p.locator('main.workspace-scroll').evaluate(el=>document.activeElement===el));
+   await p.getByRole('navigation').getByRole('button',{name:'Kalendář',exact:true}).filter({visible:true}).first().click();
+   await p.locator('.day-agenda .agenda-entry').filter({hasText:events[0].name}).click();
+   const dialog=p.getByRole('dialog',{name:events[0].name,exact:true});
+   const info=dialog.getByRole('tab',{name:'Informace',exact:true}),chat=dialog.getByRole('tab',{name:'Chat',exact:true});
+   await info.focus();
+   await info.press('End');
+   const last=dialog.getByRole('tab').last();
+   assert(await last.evaluate(el=>document.activeElement===el));
+   await last.press('ArrowLeft');
+   assert(await chat.evaluate(el=>document.activeElement===el));
+   assert.equal(await chat.getAttribute('aria-selected'),'false');
+   assert.equal(await dialog.getByRole('region',{name:'Chat události',exact:true}).count(),0);
+   const chatPanel=dialog.locator('#event-chat');
+   assert.equal(await chatPanel.getAttribute('hidden'),'');
+   await chat.press('Enter');
+   await dialog.getByRole('region',{name:'Chat události',exact:true}).waitFor();
+   assert.equal(await chat.getAttribute('aria-selected'),'true');
+   await chat.press('Home');
+   assert(await info.evaluate(el=>document.activeElement===el));
+   await info.press('Space');
+   assert.equal(await info.getAttribute('aria-selected'),'true');
+   assert.equal(await chat.getAttribute('tabindex'),'-1');
+   await v.c.close();
+   console.log('PASS web guidelines: public/club skip links, roving tabs, manual chat activation, and stable accessible panel');return;
+  }
   if(process.env.STG_EVENT_WINDOW_ONLY==='1'){
    for(const role of ['member','coach']){
     const v=await context(role,false,false,false,true),p=v.page,state=v.state();p.setDefaultTimeout(12000);

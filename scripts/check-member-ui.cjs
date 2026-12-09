@@ -204,6 +204,47 @@ const events=[{...base,id:'50000000-0000-4000-8000-000000000001',name:'Fiktivní
  async function openMemberEvent(p,event,tab='Účast'){const close=p.getByRole('button',{name:'Zavřít',exact:true});if(await close.count())await close.click();await p.getByRole('navigation').getByRole('button',{name:'Kalendář',exact:true}).filter({visible:true}).first().click();await p.locator('.calendar-event').filter({hasText:event.name}).first().click();await p.getByRole('dialog',{name:event.name,exact:true}).waitFor();await p.getByRole('tab',{name:tab,exact:true}).click();}
  async function themeFromMenu(p,role,label){if(role==='coach'||role==='member'){await p.getByRole('button',{name:'Nastavení',exact:true}).click();await p.getByRole('heading',{name:'Nastavení',exact:true}).waitFor();await p.getByRole('button',{name:label,exact:true}).click();await p.getByRole('navigation').getByRole('button',{name:'Přehled',exact:true}).filter({visible:true}).first().click();await p.getByLabel('Uživatelské menu',{exact:true}).click();}else await p.getByRole('button',{name:label,exact:true}).click();}
  try{
+  if(process.env.STG_MEMBER_INBOX_LAYOUT_ONLY==='1'){
+   const v=await context('member'),p=v.page;
+   const camp={...events[0],id:'50000000-0000-4000-8000-000000000075',name:'Podzimní soustředění všech členů klubu a přátel v Beskydech',type:'Soustředění',starts_at:'2026-10-31T08:00:00Z',duration_minutes:3000};
+   v.state().events.push(camp);
+   const notice={id:75,event_id:camp.id,title:'Nové soustředění',body:'Podrobnosti v kalendáři.',created_at:future};
+   v.state().eventNotices.push(notice);
+   let request;
+   await v.c.route('**/rest/v1/rpc/read_notification_inbox',async route=>{
+    request=route.request().postDataJSON();
+    notice.read=true;
+    await route.fulfill({contentType:'application/json',body:'null'});
+   });
+   await p.setViewportSize({width:320,height:780});
+   await login(p);
+   const card=p.locator('.member-schedule .member-event-heading').filter({hasText:camp.name});
+   await card.waitFor();
+   const geometry=await p.locator('.member-schedule .member-event-heading').evaluateAll(cards=>cards.map(card=>{
+    const date=card.querySelector('.member-date').getBoundingClientRect();
+    const copy=card.querySelector('.member-event-copy').getBoundingClientRect();
+    const badge=card.querySelector('.member-rsvp-badge').getBoundingClientRect();
+    const title=card.querySelector('.member-event-copy b');
+    const range=document.createRange();range.selectNodeContents(title);
+    return {date:date.x,copy:copy.x,lines:range.getClientRects().length,overlap:copy.right>badge.left};
+   }));
+   assert(geometry.length>1);
+   assert(geometry.every(row=>row.date===geometry[0].date&&row.copy===geometry[0].copy&&!row.overlap));
+   assert(geometry.at(-1).lines>1);
+   assert.match(await card.locator('.member-date-end').innerText(),/do 2\. lis/);
+   await p.getByRole('button',{name:'Moje upozornění',exact:true}).click();
+   await p.getByText(notice.title,{exact:true}).waitFor();
+   await p.getByRole('checkbox',{name:'Zároveň smazat oznámení k proběhlým událostem'}).check();
+   await p.getByRole('button',{name:'Označit vše jako přečtené',exact:true}).click();
+   await p.getByText('Označení a úklid upozornění dokončen.',{exact:true}).waitFor();
+   assert.deepEqual(request,{target_club:club,clear_finished_events:true});
+   await p.getByText(notice.title,{exact:true}).waitFor({state:'detached'});
+   assert.equal(await p.getByRole('dialog').count(),0);
+   assert(await p.getByText(/událostí čeká na odpověď/).isVisible());
+   await v.c.close();
+   console.log('PASS member event columns, camp date range, and bulk inbox at 320px');
+   return;
+  }
   if(process.env.STG_BETA_PUSH_ENTRY_ONLY==='1'){
    const v=await context('member'),p=v.page;await p.goto(appUrl);await p.getByRole('heading',{name:'Tréninky a klub na jednom místě.',exact:true}).waitFor();
    await p.evaluate(({club,event})=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'trenomi-open-event',url:'/?push-club='+club+'&push-event='+event+'&push-kind=change'}})),{club,event:events[0].id});

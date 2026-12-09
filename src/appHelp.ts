@@ -75,9 +75,10 @@ export const helpTopics:Record<HelpRole,HelpTopic[]>={member:[
   'Nevyřízenou pozvánku lze zaslat znovu nebo odebrat. Než vytvoříte nový záznam, ověřte, že člověk už není v evidenci jako člen nebo host.',
   'Host bez účtu zůstává v evidenci a lze ho později vybrat znovu. Odebrání z klubu nezaměňujte s odebráním ze soupisky jedné události.',
  ]},
- {id:'events',title:'Vytvoření události, místa a opakování',summary:'Nová událost založí trénink nebo závod; hotovou můžete upravit či zkopírovat.',items:[
+ {id:'events',title:'Vytvoření události, místa a opakování',summary:'Nová událost založí trénink, závod, soustředění nebo společenskou akci.',items:[
   'Doplňte název, datum, čas, typ, délku, místo a plán. U typu lze zvolit společnou klubovou barvu pro orientaci v přehledu a kalendáři.',
   'K místu můžete přidat mapu, označit bod a šipkou ukázat přístup. Uložte často používané místo pro příště; člen pak může otevřít navigaci.',
+  'U soustředění vyberte začátek a konec alespoň v následujícím dni. Pokud zaškrtnete upozornění, členové a trenéři dostanou i informaci o změně samotného konce.',
   'U opakované série vždy zkontrolujte, kterých termínů se změna týká. U skupinového tréninku ověřte správnou skupinu a soupisku.',
   'Závod lze založit i bez účastníků. Členové se přidají odpovědí později; Zúčastním se nenahrazuje registraci u pořadatele. Doprovod evidujte odděleně.',
  ],note:'Zrušit událost ponechá záznam jako zrušený. Smazat událost odstraňuje její záznamy; před potvrzením si přečtěte upozornění.'},

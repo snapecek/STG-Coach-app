@@ -108,10 +108,20 @@ export function ClubDashboard({userId,pushTarget,onPushOpened,client,club,chatRe
  async function refreshTasks(){const rows=await loadEventTasks(client,club);if(mounted.current){setTasks(rows);setTaskError('');}}
  const toggleTask=(task:EventTask)=>void write(async()=>{await completeEventTask(client,club,task.id,!task.completed_at);await refreshTasks()},'Úkol změněn.');
  const saveTask=async(input:Parameters<typeof saveEventTask>[3])=>{if(!current||writeLock.current)return false;let ok=false;await write(async()=>{await saveEventTask(client,club,current.id,input);await refreshTasks();ok=true},'Úkol uložen.');return ok;};
- async function write(action:()=>Promise<void>,message:string,close=false){
+ const [eventSaveError,setEventSaveError]=useState('');
+ const [savedEvent,setSavedEvent]=useState<{row:EventRow;message:string}|null>(null);
+ const [selectedCalendarDay,setSelectedCalendarDay]=useState('');
+ const calendarOpener=useRef<HTMLElement|null>(null);
+ const savedEventNotice=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+  if(!savedEvent)return;
+  const frame=requestAnimationFrame(()=>savedEventNotice.current?.focus());
+  return()=>cancelAnimationFrame(frame);
+ },[savedEvent]);
+ async function write(action:()=>Promise<void>,message:string,close=false,onFailure?:(error:unknown)=>void){
   if(writeLock.current)return;writeLock.current=true;refreshRevision.current++;setSaving(true);setError('');setNotice('');
   try{await action();if(mounted.current){setNotice(message);setConfirm(null);if(close){setModal(null);setEventId('');setDetailTab('info');}}}
-  catch(err){if(mounted.current)setError(err instanceof Error?err.message:'Změnu se nepodařilo uložit.');}
+  catch(err){if(mounted.current){if(onFailure)onFailure(err);else setError(err instanceof Error?err.message:'Změnu se nepodařilo uložit.');}}
   finally{writeLock.current=false;if(mounted.current)setSaving(false);}
  }
  const journalCurrent=data.events.find(e=>e.id===journalId&&e.event_kind==='training');
@@ -136,10 +146,29 @@ export function ClubDashboard({userId,pushTarget,onPushOpened,client,club,chatRe
  const setMember=(row:ClubData['members'][number])=>{if(mounted.current)setData(s=>({...s,members:s.members.map(m=>m.id===row.id?row:m)}));};
  useEffect(()=>{if(chatRequest?.clubId!==club.id)return;if(page==='Chat')navigate(chatReturnPage.current);else{chatReturnPage.current=page;navigate('Chat')}},[chatRequest,club.id]);
  useEffect(()=>{onChatStateChange?.({unread:chat.unread,active:page==='Chat'})},[chat.unread,page,onChatStateChange]);
- function navigate(name:string){if(experience.busy)return;if(experience.mode==='basic'&&['Analýza','Šablony'].includes(name))name='Přehled';requestLeave(()=>{setCalendarDate('');setJournalId('');setPage(name);setModal(null);setEventId('');setSidebarOpen(false)})}
- function newEvent(date=pragueDate(new Date().toISOString()),groupId=''){if(modal==='event'||experience.busy)return;requestLeave(()=>{setEventGroup(groupId);setFormDate(date);setEventId('');setModal('event')})}
+ function navigate(name:string){if(experience.busy)return;if(experience.mode==='basic'&&['Analýza','Šablony'].includes(name))name='Přehled';requestLeave(()=>{setCalendarDate('');if(name!=='Kalendář'||page!=='Kalendář')setSelectedCalendarDay('');setSavedEvent(null);setJournalId('');setPage(name);setModal(null);setEventId('');setSidebarOpen(false)})}
+ function newEvent(date?:string,groupId=''){
+  if(modal==='event'||experience.busy)return;
+  requestLeave(()=>{
+   calendarOpener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
+   setSavedEvent(null);setEventSaveError('');
+   setEventGroup(groupId);setFormDate(date||(page==='Kalendář'?(selectedCalendarDay||calendarDate):'')||pragueDate(new Date().toISOString()));
+   setEventId('');setModal('event');
+  });
+ }
  function newTemplate(){setTemplateLocation(null);setTemplatePlace('');setEditingTemplate('');setModal('template');}
- function closeDialog(){if(!saving)requestLeave(()=>{setModal(null);setEventId('');setDetailTab('info');setError('')})}
+ function closeDialog(){
+  if(saving)return;
+  requestLeave(()=>{
+   setModal(null);setError('');setEventSaveError('');
+   if(calendarEditing&&current)return;
+   setEventId('');setDetailTab('info');
+   if(page==='Kalendář')requestAnimationFrame(()=>{
+    const opener=calendarOpener.current;
+    if(opener?.isConnected)opener.focus();
+   });
+  });
+ }
  async function refreshReservations(){const loaded=await loadWorkspaceData(client,club);if(mounted.current)setData(loaded);}
  function openEventNotice(id:string,tab='info'):Promise<boolean>{
   return new Promise((resolve,reject)=>requestLeave(()=>{
@@ -152,20 +181,40 @@ export function ClubDashboard({userId,pushTarget,onPushOpened,client,club,chatRe
  const updateParticipation=(event:string,member:string,patch:Parameters<typeof saveParticipation>[4])=>void write(async()=>{await saveParticipation(client,club,event,member,patch);await refreshReservations();},'Účast uložena.');
  const saveAttendance:SaveAttendance=async updates=>{let ok=false;await write(async()=>{await saveAttendanceBatch(client,club,updates);await refreshReservations();ok=true;},'Docházka byla ověřena a uložena.');return ok;};
  const applySeries=(action:SeriesAction,changes:SeriesChange[],notifyPeople:boolean)=>write(async()=>{if(!current?.series_id)throw new Error('Série není dostupná.');await changeTrainingSeries(client,club,current.series_id,action,changes,notifyPeople);await refreshReservations();},'Série byla změněna.',true);
+ async function refreshAfterEventSave(){
+  const revision=refreshRevision.current;
+  try{
+   const loaded=await loadWorkspaceData(client,club);
+   if(mounted.current&&refreshRevision.current===revision){setData(loaded);setRefreshError('');}
+  }catch{
+   if(mounted.current&&refreshRevision.current===revision)setRefreshError('Událost je uložená. Aktuální data klubu se načtou, jakmile bude připojení dostupné.');
+  }
+ }
+ function confirmSavedEvent(row:EventRow,count:number,editing:boolean){
+  if(!mounted.current)return;
+  const message=count>1?`Uloženo termínů: ${count}. První termín: ${row.name}.`:`Událost „${row.name}“ byla ${editing?'změněna':'uložena'}.`;
+  setSavedEvent({row,message});
+ }
  const saveEventDraft=(draft:EventDraft)=>void write(async()=>{
+  setEventSaveError('');setSavedEvent(null);
   const {date,time,count,selectedDates,entrants,group_id,guests,notify_people,...fields}=draft;
-  if(modal==='edit-event'&&current){setEvent(await updateEvent(client,club,current.id,{...(fields.event_location!==undefined?{event_location:fields.event_location}:{}),...(fields.training_icon!==undefined?{training_icon:fields.training_icon}:{}),name:fields.name,place:fields.place,type:fields.type,plan:fields.plan,duration_minutes:fields.duration_minutes,event_kind:fields.event_kind,template_id:fields.template_id,race_distance_km:fields.race_distance_km,race_registration_url:fields.race_registration_url,...(current.capacity!==undefined||fields.capacity!=null?{capacity:fields.capacity}:{}),starts_at:pragueTimestamp(date,time)},notify_people));await refreshReservations();return;}
+  if(modal==='edit-event'&&current){const row=await updateEvent(client,club,current.id,{...(fields.event_location!==undefined?{event_location:fields.event_location}:{}),...(fields.training_icon!==undefined?{training_icon:fields.training_icon}:{}),name:fields.name,place:fields.place,type:fields.type,plan:fields.plan,duration_minutes:fields.duration_minutes,event_kind:fields.event_kind,template_id:fields.template_id,race_distance_km:fields.race_distance_km,race_registration_url:fields.race_registration_url,...(current.capacity!==undefined||fields.capacity!=null?{capacity:fields.capacity}:{}),starts_at:pragueTimestamp(date,time)},notify_people);setEvent(row);confirmSavedEvent(row,1,true);void refreshAfterEventSave();return;}
   if(fields.event_kind==='race'){
    const row=await createClubRace(client,club,{...(guests?.length?{guests}:{}),...(fields.event_location?{event_location:fields.event_location}:{}),id:crypto.randomUUID(),training_icon:fields.training_icon,name:fields.name,place:fields.place,type:fields.type,plan:fields.plan,duration_minutes:fields.duration_minutes,starts_at:pragueTimestamp(date,time),race_distance_km:fields.race_distance_km,race_registration_url:fields.race_registration_url},entrants,notify_people);
    // Creation has committed. A failed read must not invite a duplicate save.
    setData(s=>({...s,events:[...s.events.filter(e=>e.id!==row.id),row].sort((a,b)=>a.starts_at.localeCompare(b.starts_at)),participation:[...s.participation,...entrants.map(member_id=>({club_id:club.id,event_id:row.id,member_id,response:null,attended:null,confirmed_by:null}))]}));
-   try{await refreshReservations()}catch{if(mounted.current)setRefreshError('Závod byl uložen, ale aktuální soupisku se nepodařilo načíst. Automaticky ji obnovíme.')}
+   confirmSavedEvent(row,1,false);void refreshAfterEventSave();
   }else if(group_id){
    const rows=await createGroupTrainings(client,club,group_id,{...fields,date,time,count,selectedDates},notify_people);
    setData(s=>({...s,events:[...s.events,...rows].sort((a,b)=>a.starts_at.localeCompare(b.starts_at))}));
-   try{await refreshReservations()}catch{if(mounted.current)setRefreshError('Tréninky byly uloženy, ale aktuální soupisku se nepodařilo načíst. Automaticky ji obnovíme.')}
-  }else{const rows=await createClubEvents(client,club,{...fields,date,time,count,selectedDates},notify_people);setData(s=>({...s,events:[...s.events,...rows].sort((a,b)=>a.starts_at.localeCompare(b.starts_at))}));}
- },modal==='edit-event'?'Událost byla změněna.':'Události byly uloženy.',true);
+   if(rows[0])confirmSavedEvent(rows[0],rows.length,false);void refreshAfterEventSave();
+  }else{const rows=await createClubEvents(client,club,{...fields,date,time,count,selectedDates},notify_people);setData(s=>({...s,events:[...s.events,...rows].sort((a,b)=>a.starts_at.localeCompare(b.starts_at))}));if(rows[0])confirmSavedEvent(rows[0],rows.length,false);}
+ },'',true,error=>{
+  const detail=error instanceof Error?error.message:'';
+  setEventSaveError(!/migraci 05[56]/.test(detail)&&/migrac|načíst|připojení|uložit|nepodařilo změnit/i.test(detail)
+   ?'Událost se nepodařilo uložit. Údaje zůstaly ve formuláři. Zkontrolujte připojení a zkuste uložení znovu.'
+   :detail||'Událost se nepodařilo uložit. Zkuste to znovu.');
+ });
  const submit=(event:React.FormEvent<HTMLFormElement>)=>{
   event.preventDefault();const f=new FormData(event.currentTarget);
   if(modal==='member')void write(async()=>{const name=String(f.get('name'));if(data.members.some(m=>m.removed_at&&m.name.trim().toLocaleLowerCase('cs')===name.trim().toLocaleLowerCase('cs')))throw new Error('Stejné jméno je v archivu. Pokud jde o stejného člena, obnovte jej v záložce Archiv; zachováte jeho docházku. Pro jinou osobu použijte rozlišující jméno.');const row=await addMember(client,club,name,f.get('kind') as 'member'|'guest');if(mounted.current)setData(s=>({...s,members:[...s.members,row]}))},'Člen byl uložen.',true);
@@ -175,24 +224,31 @@ export function ClubDashboard({userId,pushTarget,onPushOpened,client,club,chatRe
  const calendarEditing=page==='Kalendář'&&['event','edit-event','copy-event'].includes(modal||'');
  const calendarEditorRef=useRef<HTMLElement>(null);
  useEffect(()=>{
-  if(!calendarEditing||!window.matchMedia('(max-width:899px)').matches)return;
-  const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  calendarEditorRef.current?.scrollIntoView({behavior:reduceMotion?'instant':'smooth',block:'start'});
+  if(!calendarEditing)return;
+  setEventSaveError('');
+  const frame=requestAnimationFrame(()=>{
+   const editor=calendarEditorRef.current;
+   editor?.focus({preventScroll:true});
+   if(!window.matchMedia('(max-width:899px)').matches)return;
+   const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+   editor?.scrollIntoView({behavior:reduceMotion?'instant':'smooth',block:'start'});
+  });
+  return()=>cancelAnimationFrame(frame);
  },[calendarEditing]);
  function confirmDeleteEvent(event:EventRow){
   setConfirm({title:'Trvale smazat událost?',message:`Událost „${event.name}“, její docházka, záznam deníku, výsledky, minihry, úkoly, chat a fotografie budou nevratně smazány. Ostatní termíny opakované série zůstanou.`,label:'Smazat událost',success:'Událost smazána.',action:async()=>{await deleteEvent(client,club,event.id);if(mounted.current){setData(s=>({...s,events:s.events.filter(e=>e.id!==event.id),participation:s.participation.filter(p=>p.event_id!==event.id)}));setTasks(rows=>rows.filter(t=>t.event_id!==event.id));setEventId('');setJournalId('');setModal(null);}}});
  }
  async function changeTypeColor(kind:EventRow['event_kind'],type:string,color:string|null){const row=await saveEventTypeColor(client,club,kind,type,color);if(mounted.current)setData(d=>({...d,eventTypeColors:[...(d.eventTypeColors||[]).filter(c=>c.event_kind!==kind||c.type_key!==typeColorKey(type)),...(row?[row]:[])]}));}
- const renderEventEditor=()=><EventEditor compact={!advanced} client={client} club={club} eventTypes={data.events} colors={data.eventTypeColors} onColorChange={changeTypeColor} key={modal+(current?.id||'')} event={modal==='edit-event'?current:undefined} copyFrom={modal==='copy-event'?current:undefined} initialEntrants={modal==='copy-event'&&current?.event_kind==='race'?data.participation.filter(p=>p.event_id===current.id&&data.members.some(m=>m.id===p.member_id&&!m.removed_at)).map(p=>p.member_id):[]} templates={data.templates} raceTemplates={presets.rows.filter(p=>p.kind==='race')} members={data.members} groups={groups} initialGroup={eventGroup} date={formDate} busy={saving} onSave={saveEventDraft} onCancel={closeDialog}/>;
+ const renderEventEditor=()=><EventEditor compact={!advanced} client={client} club={club} eventTypes={data.events} colors={data.eventTypeColors} onColorChange={changeTypeColor} key={modal+(current?.id||'')} event={modal==='edit-event'?current:undefined} copyFrom={modal==='copy-event'?current:undefined} initialEntrants={modal==='copy-event'&&current?.event_kind==='race'?data.participation.filter(p=>p.event_id===current.id&&data.members.some(m=>m.id===p.member_id&&!m.removed_at)).map(p=>p.member_id):[]} templates={data.templates} raceTemplates={presets.rows.filter(p=>p.kind==='race')} members={data.members} groups={groups} initialGroup={eventGroup} date={formDate} busy={saving} saveError={eventSaveError} onSave={saveEventDraft} onCancel={closeDialog}/>;
  const pageAction=manage&&!loading&&page!=='Chat'&&page!=='Nastavení'&&(page!=='Šablony'||presetTab==='training')&&<button disabled={saving} className={'primary'+(page==='Přehled'?' overview-create-event':'')} onClick={()=>page==='Členové'?(membersTab==='groups'?newGroup():setModal('member')):page==='Šablony'?newTemplate():page==='Deník'?setModal('journal-entry'):newEvent()}><Plus size={18}/>{page==='Členové'?(membersTab==='groups'?'Přidat skupinu':'Přidat člena'):page==='Šablony'?'Přidat šablonu':page==='Deník'?'Nový záznam':'Nová událost'}</button>;
  return <section className={'cloud-dashboard '+(page==='Kalendář'&&['event','edit-event','copy-event'].includes(modal||'')?'calendar-editing':'')}><DesktopClubNavigation target={desktopNavigationTarget}><nav className={'club-sidebar '+(sidebarOpen?'opened':'')} aria-label="Hlavní navigace">{nav.map(n=><button key={n.name} className={page===n.name?'active':''} onClick={()=>navigate(n.name)}><n.icon size={18}/>{n.name}</button>)}</nav></DesktopClubNavigation><MobileClubNavigation target={navigationTarget} count={nav.length}>{nav.map(n=><button key={n.name} className={page===n.name?'active':''} aria-current={page===n.name?'page':undefined} onClick={()=>navigate(n.name)}><n.icon size={19}/>{n.name}</button>)}</MobileClubNavigation><div className="club-content">
  <div className={'page-title'+(page==='Přehled'?' overview-page-title':'')} hidden={page==='Deník'&&!!journalCurrent}><div><div className="eyebrow">{manage?'TRENÉRSKÝ PROSTOR':'KLUBOVÝ PROSTOR'}</div><div className="page-title-heading"><button className="sidebar-toggle" aria-label="Otevřít navigaci" onClick={()=>setSidebarOpen(!sidebarOpen)}><Menu size={22}/></button><h1>{page==='Deník'?'Deník tréninků':page}</h1></div></div>{notificationTarget?createPortal(<ChatNotifications client={client} clubId={club.id} onOpen={openMention} onOpenEvent={openEventNotice}/>,notificationTarget):<ChatNotifications client={client} clubId={club.id} onOpen={openMention} onOpenEvent={openEventNotice}/>}{page!=='Docházka'&&pageAction}</div>
  {error&&<div className="auth-error" role="alert">{error}</div>}{notice&&<div className="notice" role="status">{notice}<button className="text-button" aria-label="Zavřít oznámení" onClick={()=>setNotice('')}><X size={16}/></button></div>}{saving&&<p role="status">Ukládám…</p>}
- {refreshError&&<p className="auto-refresh-status muted" role="status">{refreshError}</p>}{loading?<p role="status">Načítám klub…</p>:<>
+ {savedEvent&&<div className="notice event-save-notice" ref={savedEventNotice} tabIndex={-1}><span role="status">{savedEvent.message} {new Date(savedEvent.row.starts_at).toLocaleString('cs-CZ',{timeZone:'Europe/Prague',dateStyle:'medium',timeStyle:'short'})}</span><button type="button" className="text-button" onClick={()=>{setDetailTab('info');setEventId(savedEvent.row.id)}}>Otevřít uloženou událost</button><button type="button" className="text-button" aria-label="Zavřít potvrzení uložení" onClick={()=>setSavedEvent(null)}><X size={16}/></button></div>}{refreshError&&<p className="auto-refresh-status muted" role="status">{refreshError}</p>}{loading?<p role="status">Načítám klub…</p>:<>
  {page==='Chat'&&<ClubChat client={client} club={club} events={data.events} threads={chat.threads} countsAvailable={chat.countsAvailable} requested={chatTarget}/>}
  {page==='Přehled'&&<FirstSteps role="coach" experience={experience} steps={[{label:'Pozvěte členy',description:'Přihlášky, pozvánky a hosté na jednom místě.',done:data.members.some(m=>!m.removed_at&&m.kind==='member'),action:()=>navigate('Členové')},{label:'Naplánujte trénink',description:'Vyberte termín, místo a případně uloženou šablonu.',done:data.events.length>0,action:()=>newEvent()},{label:'Potvrďte docházku',description:'Po tréninku zapište účast a v deníku dokončete průběh.',done:data.events.some(e=>!!e.completed_at),action:()=>navigate('Docházka')}]}/>}
  {page==='Přehled'&&<CoachOverview userId={userId} onCreate={()=>newEvent()} createDisabled={saving||loading} client={client} club={club} data={data} tasks={tasks} taskError={taskError} now={now} onOpen={(id,tab='info')=>{setDetailTab(tab);setEventId(id)}} onCalendar={date=>{navigate('Kalendář');setCalendarDate(date||'')}} onAnalysis={advanced?()=>navigate('Analýza'):undefined}/>}
- {page==='Kalendář'&&<div className={'calendar-workspace '+(calendarEditing?'with-editor':'')}><div className="calendar-main"><LoadBoundary fallback={<p role="status">Načítám kalendář…</p>}><ClubCalendar initialDate={calendarDate} data={data} events={data.events} onOpen={id=>requestLeave(()=>{setModal(null);setEventId(id)})} onCreate={manage?newEvent:undefined}/></LoadBoundary></div>{calendarEditing&&<aside ref={calendarEditorRef} className="calendar-editor" role="region" aria-label="Plánování události"><button className="close" disabled={saving} aria-label="Zavřít plánování" onClick={closeDialog}><X/></button><LoadBoundary fallback={<p role="status">Otevírám formulář…</p>}>{renderEventEditor()}</LoadBoundary></aside>}</div>}
+ {page==='Kalendář'&&<div className={'calendar-workspace '+(calendarEditing?'with-editor':'')}><div className="calendar-main"><LoadBoundary fallback={<p role="status">Načítám kalendář…</p>}><ClubCalendar initialDate={calendarDate} onDateChange={setSelectedCalendarDay} reveal={savedEvent?.row} data={data} events={data.events} onOpen={id=>requestLeave(()=>{calendarOpener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setModal(null);setEventId(id)})} onCreate={manage?newEvent:undefined}/></LoadBoundary></div>{calendarEditing&&<aside ref={calendarEditorRef} className="calendar-editor" role="region" tabIndex={-1} aria-label="Plánování události" onKeyDown={event=>{if(event.key==='Escape'&&!event.defaultPrevented&&event.target instanceof Node&&event.currentTarget.contains(event.target)){event.stopPropagation();closeDialog()}}}><button className="close" disabled={saving} aria-label="Zavřít plánování" onClick={closeDialog}><X/></button><LoadBoundary fallback={<p role="status">Otevírám formulář…</p>}>{renderEventEditor()}</LoadBoundary></aside>}</div>}
  {page==='Nastavení'&&manage&&<ClubSettings appearanceControls={<><div className="settings-view-mode"><h3>Rozsah zobrazení</h3><ViewModeSwitch mode={experience.mode} busy={experience.busy||saving} onChange={mode=>void changeMode(mode)}/><p className="muted">Pokročilý režim zpřístupní Analýzu a Šablony.</p></div><CoachAppearancePicker experience={experience}/></>} personalSettings={personalSettings} client={client} club={club} profile={branding.profile} logoUrl={branding.logoUrl} profileError={branding.error} onProfileChanged={()=>{setProfileVersion(v=>v+1);window.dispatchEvent(new Event('trenomi-club-profile-changed'))}} onCreated={created=>onClubCreated?.(created)} onUpdated={updated=>onClubUpdated?.(updated)} onArchived={()=>onClubArchived?.()} onBusyChange={changeSaving}/>}
  {page==='Šablony'&&manage&&<><div className="preset-tabs template-kind-tabs" role="tablist" aria-label="Druhy šablon">{([{id:'training',label:'Tréninky'},{id:'race',label:'Závody'},{id:'equipment',label:'Pomůcky'},{id:'game',label:'Minihry'}] as const).map(t=><button key={t.id} role="tab" aria-selected={presetTab===t.id} onClick={()=>setPresetTab(t.id)}>{t.label}</button>)}</div>{presetTab==='training'&&<TrainingTemplateLibrary templates={data.templates} busy={saving} onEdit={t=>{setTemplateLocation(t.event_location||null);setTemplatePlace(t.place);setEditingTemplate(t.id);setModal('template')}} onDelete={t=>setConfirm({title:'Smazat šablonu?',message:`Šablona „${t.name}“ bude trvale smazána. Existující tréninky a jejich plány zůstanou zachované.`,label:'Smazat šablonu',success:'Šablona smazána.',action:async()=>{await deleteTemplate(client,club,t.id);if(mounted.current)setData(s=>({...s,templates:s.templates.filter(x=>x.id!==t.id),events:s.events.map(e=>e.template_id===t.id?{...e,template_id:null}:e)}))}})}/>}
 {presetTab!=='training'&&<PresetLibrary onBusyChange={changeSaving} key={presetTab} client={client} club={club} kind={presetTab} rows={presets.rows} error={presets.error} onChanged={presets.refresh}/>}</>}

@@ -1,3 +1,4 @@
+import {campType,socialType} from './specialEvents';
 /** First 40 IDs keep the original atlas order; additional icons have separate masks. */
 export const atlasTrainingIcons=[
  ['running','Běh'],['medal','Medaile'],['fencing','Šerm'],['stopwatch','Stopky'],['swimming','Plavání'],['dumbbell','Činka'],['archery','Lukostřelba'],['wrestling','Zápas'],
@@ -10,7 +11,7 @@ export const atlasTrainingIcons=[
 export const retiredTrainingIcons=['medal','fencing','archery','nutrition','hurdles','throwing','rowing-pair','high-jump','shot-put','pool','stadium','weightlifting','diving','gym-bag','whistle','gymnastics','bench','golf','steeplechase','podium'] as const;
 const retired=new Set<string>(retiredTrainingIcons);
 const activeAtlasIcons=atlasTrainingIcons.filter((icon):icon is Exclude<typeof atlasTrainingIcons[number],readonly [typeof retiredTrainingIcons[number],string]>=>!retired.has(icon[0]));
-export const trainingIcons=[...activeAtlasIcons,['ocr','OCR – ručkování'],['trail','Trail – běh do kopce'],['triathlon','Triatlon'],['run-workout','Běh a cvičení'],['hiit','HIIT v gymu / hale'],['kettlebell','Kettlebell']] as const;
+export const trainingIcons=[...activeAtlasIcons,['ocr','OCR – ručkování'],['trail','Trail – běh do kopce'],['triathlon','Triatlon'],['run-workout','Běh a cvičení'],['hiit','HIIT v gymu / hale'],['kettlebell','Kettlebell'],['training-camp',campType],['social-event',socialType]] as const;
 export const normalizeTrainingIcon=(value:unknown)=>value==='none'||isTrainingIcon(value)?value:null;
 export type TrainingIconId=typeof trainingIcons[number][0];
 export type TrainingIconChoice=TrainingIconId|'none'|null;
@@ -21,6 +22,8 @@ export function validateTrainingIcon(value:unknown):TrainingIconChoice{
  throw new Error('Vyberte platnou sportovní ikonu.');
 }
 export function suggestedTrainingIcon(type:string):TrainingIconId{
+ if(type===campType)return 'training-camp';
+ if(type===socialType)return 'social-event';
  const t=type.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('cs');
  if(/kettl?e?bell|kettlbell/.test(t))return 'kettlebell';
  if(/\bhiit\b|tabata|intervalovy.*(gym|hal)/.test(t))return 'hiit';

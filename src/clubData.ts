@@ -1,3 +1,4 @@
+import {campType,maxCampMinutes,specialEventType} from './specialEvents';
 import {normalizeRaceGuests,requireRaceGuestsMigration,type RaceGuestDraft} from './raceGuests';
 import {requireSelectedSportIconMigration,requireRaceIconMigration,requireTrainingIconMigration,trainingIconFields,type TrainingIconChoice} from './trainingIcons';
 import {locationFields,requireLocationMigration,type EventLocation} from './eventLocation';
@@ -114,7 +115,7 @@ export async function deleteTemplate(client:SupabaseClient,club:ClubAccess,id:st
  staff(club);await verify(client);return checked<{id:string}>(await client.from('templates').delete().eq('club_id',club.id).eq('id',id).select('id').single(),'Šablonu se nepodařilo smazat.');
 }
 export async function updateEvent(client:SupabaseClient,club:ClubAccess,id:string,patch:Partial<Pick<EventRow,'name'|'starts_at'|'place'|'type'|'plan'|'duration_minutes'|'event_kind'|'status'|'actual_notes'|'actual_duration_minutes'|'actual_distance_km'|'perceived_effort'|'equipment'|'template_id'|'race_distance_km'|'race_registration_url'|'capacity'|'cover_photo_path'|'event_location'|'training_icon'>>,notifyPeople=false){
- staff(club);if(patch.training_icon!==undefined)patch={...patch,...trainingIconFields(patch.training_icon)};if(patch.event_location!==undefined)patch={...patch,...locationFields(patch.event_location)};validateCapacity(patch.capacity);if(patch.actual_distance_km!=null&&(!Number.isFinite(patch.actual_distance_km)||patch.actual_distance_km<0||patch.actual_distance_km>10000))throw new Error('Vzdálenost musí být od 0 do 10 000 km.');validateRaceDetails(patch);if(patch.duration_minutes!==undefined&&(!Number.isInteger(patch.duration_minutes)||patch.duration_minutes<5||patch.duration_minutes>480))throw new Error('Délka musí být 5 až 480 minut.');
+ staff(club);if(patch.training_icon!==undefined)patch={...patch,...trainingIconFields(patch.training_icon)};if(patch.event_location!==undefined)patch={...patch,...locationFields(patch.event_location)};validateCapacity(patch.capacity);if(patch.actual_distance_km!=null&&(!Number.isFinite(patch.actual_distance_km)||patch.actual_distance_km<0||patch.actual_distance_km>10000))throw new Error('Vzdálenost musí být od 0 do 10 000 km.');validateRaceDetails(patch);if(patch.duration_minutes!==undefined&&(!Number.isInteger(patch.duration_minutes)||patch.duration_minutes<5||patch.duration_minutes>(patch.event_kind==='training'&&patch.type===campType?maxCampMinutes:480)))throw new Error('Zkontrolujte délku události.');
  if(patch.actual_duration_minutes!==undefined&&patch.actual_duration_minutes!==null&&(!Number.isInteger(patch.actual_duration_minutes)||patch.actual_duration_minutes<1||patch.actual_duration_minutes>1440))throw new Error('Skutečná délka musí být 1 až 1440 minut.');
  if(patch.perceived_effort!==undefined&&patch.perceived_effort!==null&&(!Number.isInteger(patch.perceived_effort)||patch.perceived_effort<1||patch.perceived_effort>10))throw new Error('Náročnost musí být 1 až 10.');
  if(patch.equipment!==undefined&&(patch.equipment.length>30||patch.equipment.some(tag=>!tag.trim()||tag.length>40)))throw new Error('Zadejte nejvýše 30 pomůcek, každou do 40 znaků.');
@@ -133,12 +134,13 @@ export async function deleteEvent(client:SupabaseClient,club:ClubAccess,id:strin
  staff(club);await verify(client);await removeAllEventPhotos(client,club.id,id);return checked<{id:string}>(await client.from('events').delete().eq('club_id',club.id).eq('id',id).select('id').single(),'Událost se nepodařilo smazat.');
 }
 export async function createClubEvents(client:SupabaseClient,club:ClubAccess,input:{training_icon?:TrainingIconChoice;event_location?:EventLocation|null;template_id:string|null;name:string;place:string;type:string;plan:string;duration_minutes:number;event_kind:'training'|'race';date:string;time:string;count:number;selectedDates?:string[];capacity?:number|null},notifyPeople=false){
- staff(club);validateCapacity(input.capacity);if(!Number.isInteger(input.duration_minutes)||input.duration_minutes<5||input.duration_minutes>480||input.plan.length>5000)throw new Error('Zkontrolujte délku a plán.');
+ staff(club);validateCapacity(input.capacity);if(!Number.isInteger(input.duration_minutes)||input.duration_minutes<5||input.duration_minutes>(specialEventType(input)===campType?maxCampMinutes:480)||input.plan.length>5000)throw new Error('Zkontrolujte délku a plán.');
  const mapFields=locationFields(input.event_location);
  const rows=trainingDates(input.date,input.count,input.selectedDates).map(date=>({...mapFields,...trainingIconFields(input.training_icon),id:crypto.randomUUID(),club_id:club.id,template_id:input.template_id,name:text(input.name,'Název',80),place:text(input.place,'Místo'),type:text(input.type,'Typ',40),plan:input.plan.trim(),duration_minutes:input.duration_minutes,event_kind:input.event_kind,...(input.capacity!=null?{capacity:input.capacity}:{}),starts_at:pragueTimestamp(date,input.time)}));await verify(client);
  if(input.event_location)await requireLocationMigration(client,club.id);
  await requireTrainingIconMigration(client,club.id,input.training_icon);
  if(input.event_kind!=='training')throw new Error('Závod vytvořte samostatně se soupiskou.');
+ if(specialEventType(input)&&rows.length!==1)throw new Error('Zadejte jeden termín události.');
  const result=await client.rpc(notifyPeople?'create_training_series_with_notice':'create_training_series',{target_club:club.id,sessions:rows});if(notifyPeople&&result.error?.code==='PGRST202')throw new Error('Upozornění na nové události vyžadují migraci 056. Události se nevytvořily.');return checked<EventRow[]>(result,'Tréninky se nepodařilo uložit. Ověřte migraci 011 a údaje série.');
 }
 

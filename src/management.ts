@@ -1,8 +1,25 @@
+import {campType,specialEventType} from './specialEvents';
 import type {RaceResult} from './raceResults';
 import type {ClubData,EventRow,MemberRow} from './clubData';
 export const pragueDate=(timestamp:string)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Prague',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(timestamp));
 export const pragueTime=(timestamp:string)=>new Intl.DateTimeFormat('cs-CZ',{timeZone:'Europe/Prague',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(timestamp));
 export const eventEnd=(event:EventRow)=>new Date(event.starts_at).getTime()+event.duration_minutes*60000;
+export function lastEventDay(event:EventRow){
+ return specialEventType(event)===campType
+  ?pragueDate(new Date(eventEnd(event)-1).toISOString()):pragueDate(event.starts_at);
+}
+export function eventOnDay(event:EventRow,day:string){
+ return pragueDate(event.starts_at)<=day&&lastEventDay(event)>=day;
+}
+export function eventTimeLabel(event:EventRow,day?:string){
+ const start=pragueDate(event.starts_at), time=pragueTime(event.starts_at);
+ if(specialEventType(event)!==campType)return time;
+ if(day)return day===start?time:'Pokračuje';
+ const end=new Date(eventEnd(event)).toISOString();
+ const displayDay=(timestamp:string)=>new Date(timestamp).toLocaleDateString('cs-CZ',{timeZone:'Europe/Prague',day:'numeric',month:'numeric'});
+ return `${displayDay(event.starts_at)} ${time} – ${displayDay(end)} ${pragueTime(end)}`;
+}
+
 export const pendingReviews=(events:EventRow[],now=Date.now())=>events.filter(e=>e.status==='scheduled'&&!e.completed_at&&eventEnd(e)<=now).sort((a,b)=>a.starts_at.localeCompare(b.starts_at));
 export function reviewMembers(data:ClubData,event:EventRow):MemberRow[]{return data.members.filter(m=>(!m.event_guest||data.participation.some(p=>p.member_id===m.id&&p.event_id===event.id))&&((event.event_kind==='race'||event.roster_only)?data.participation.some(p=>p.member_id===m.id&&p.event_id===event.id):!m.removed_at||Date.parse(m.removed_at)>Date.parse(event.starts_at)||data.participation.some(p=>p.member_id===m.id&&p.event_id===event.id&&p.attended!=null)));}
 export function reviewReady(data:ClubData,event:EventRow,now=Date.now(),results:RaceResult[]=[]){const roster=reviewMembers(data,event);if(event.event_kind==='race')return event.status==='scheduled'&&eventEnd(event)<=now&&roster.length>0&&roster.every(m=>{const p=data.participation.find(p=>p.event_id===event.id&&p.member_id===m.id),r=results.find(r=>r.event_id===event.id&&r.member_id===m.id);return p?.response==='companion'?p.attended!=null:!!r&&p?.attended===(r.status!=='dns')});return event.status==='scheduled'&&eventEnd(event)<=now&&!!event.actual_notes.trim()&&roster.length>0&&roster.every(m=>data.participation.some(p=>p.member_id===m.id&&p.event_id===event.id&&p.attended!==null));}

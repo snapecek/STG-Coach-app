@@ -88,3 +88,11 @@ html[data-theme="light"] .watermark-surface>.training-watermark{color:#4b4b4b;op
 .race-guest-draft{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
 .race-guest-draft span{min-width:0;overflow-wrap:anywhere}
 .race-guest-draft button{flex:none}
+
+.sport-outline-icon--training-camp,
+.sport-outline-icon--social-event{
+ mask-size:contain;
+ mask-position:center;
+}
+.sport-outline-icon--training-camp{mask-image:url('/icons/training-camp.svg')}
+.sport-outline-icon--social-event{mask-image:url('/icons/social-event.svg')}

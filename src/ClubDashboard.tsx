@@ -174,7 +174,11 @@ export function ClubDashboard({userId,pushTarget,onPushOpened,client,club,chatRe
  };
  const calendarEditing=page==='Kalendář'&&['event','edit-event','copy-event'].includes(modal||'');
  const calendarEditorRef=useRef<HTMLElement>(null);
- useEffect(()=>{if(calendarEditing&&window.matchMedia('(max-width:899px)').matches)calendarEditorRef.current?.scrollIntoView({behavior:'smooth',block:'start'});},[calendarEditing]);
+ useEffect(()=>{
+  if(!calendarEditing||!window.matchMedia('(max-width:899px)').matches)return;
+  const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  calendarEditorRef.current?.scrollIntoView({behavior:reduceMotion?'instant':'smooth',block:'start'});
+ },[calendarEditing]);
  function confirmDeleteEvent(event:EventRow){
   setConfirm({title:'Trvale smazat událost?',message:`Událost „${event.name}“, její docházka, záznam deníku, výsledky, minihry, úkoly, chat a fotografie budou nevratně smazány. Ostatní termíny opakované série zůstanou.`,label:'Smazat událost',success:'Událost smazána.',action:async()=>{await deleteEvent(client,club,event.id);if(mounted.current){setData(s=>({...s,events:s.events.filter(e=>e.id!==event.id),participation:s.participation.filter(p=>p.event_id!==event.id)}));setTasks(rows=>rows.filter(t=>t.event_id!==event.id));setEventId('');setJournalId('');setModal(null);}}});
  }

@@ -28,6 +28,10 @@ export function EventEditor({compact=false,client,club,colors=[],onColorChange,e
  const [campError,setCampError]=useState<{field:'startTime'|'endDate'|'endTime';message:string}|null>(null);
  const campErrorId=useId();
  const startTimeInput=useRef<HTMLInputElement>(null),endDateInput=useRef<HTMLInputElement>(null),endTimeInput=useRef<HTMLInputElement>(null);
+ useEffect(()=>{
+  if(!campError)return;
+  ({startTime:startTimeInput,endDate:endDateInput,endTime:endTimeInput})[campError.field].current?.focus();
+ },[campError]);
  const campErrorMessage=(field:NonNullable<typeof campError>['field'])=>campError?.field===field
   ?<p id={campErrorId} className="auth-error event-end-error" role="alert">{campError.message}</p>:null;
  const [endDate,setEndDate]=useState('');
@@ -74,7 +78,6 @@ export function EventEditor({compact=false,client,club,colors=[],onColorChange,e
    if(duration<5||duration>maxCampMinutes)throw new Error('Zkontrolujte délku soustředění.');
   }catch(error){
    setCampError({field,message:error instanceof Error?error.message:'Zkontrolujte termín soustředění.'});
-   ({startTime:startTimeInput,endDate:endDateInput,endTime:endTimeInput})[field].current?.focus();
    return;
   }
   setCampError(null);

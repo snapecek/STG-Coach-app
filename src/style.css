@@ -883,8 +883,9 @@ html[data-theme="light"] button.studio-entry{background:linear-gradient(110deg,v
  overflow-wrap:anywhere;
 }
 
-.calendar-day-count{display:none}
+.calendar-day-count,.calendar-compact-help{display:none}
 @media(max-width:359px){
+ .calendar.is-month .calendar-compact-help{display:block;margin:0 0 12px;font-size:.75rem;line-height:1.45}
  .calendar.is-month .calendar-day{min-height:0;padding:2px}
  .calendar.is-month .calendar-event{display:none}
  .calendar.is-month .day-number{
@@ -896,8 +897,18 @@ html[data-theme="light"] button.studio-entry{background:linear-gradient(110deg,v
   justify-content:center;
   gap:2px;
  }
- .calendar.is-month .calendar-day-count{display:block;font-size:.75rem;font-variant-numeric:tabular-nums}
+ .calendar.is-month .calendar-day-count{
+  display:block;
+  min-inline-size:1.25rem;
+  padding-inline:3px;
+  border:1px solid currentColor;
+  border-radius:4px;
+  font-size:.75rem;
+  line-height:1.15;
+  font-variant-numeric:tabular-nums;
+ }
 }
 .day-agenda h3:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .event-end-error{grid-column:1/-1;margin:0}
+.event-editor :is(input[type=date],input[type=time])[aria-invalid=true]{border-color:var(--danger,#f28a8a)}
 .event-editor .kind-switch button:not(.selected) small{color:inherit}

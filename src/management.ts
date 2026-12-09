@@ -1,20 +1,23 @@
 import {campType,specialEventType} from './specialEvents';
 import type {RaceResult} from './raceResults';
 import type {ClubData,EventRow,MemberRow} from './clubData';
-export const pragueDate=(timestamp:string)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Prague',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(timestamp));
-export const pragueTime=(timestamp:string)=>new Intl.DateTimeFormat('cs-CZ',{timeZone:'Europe/Prague',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(timestamp));
+const pragueDateFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Prague',year:'numeric',month:'2-digit',day:'2-digit'});
+const pragueTimeFormat=new Intl.DateTimeFormat('cs-CZ',{timeZone:'Europe/Prague',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+export const pragueDate=(timestamp:string)=>pragueDateFormat.format(new Date(timestamp));
+export const pragueTime=(timestamp:string)=>pragueTimeFormat.format(new Date(timestamp));
 export const eventEnd=(event:EventRow)=>new Date(event.starts_at).getTime()+event.duration_minutes*60000;
-export function lastEventDay(event:EventRow){
+export function lastEventDay(event:EventRow,startDay=pragueDate(event.starts_at)){
  return specialEventType(event)===campType
-  ?pragueDate(new Date(eventEnd(event)-1).toISOString()):pragueDate(event.starts_at);
+  ?pragueDate(new Date(eventEnd(event)-1).toISOString()):startDay;
 }
 export function eventOnDay(event:EventRow,day:string){
- return pragueDate(event.starts_at)<=day&&lastEventDay(event)>=day;
+ const startDay=pragueDate(event.starts_at);
+ return startDay<=day&&lastEventDay(event,startDay)>=day;
 }
 export function eventTimeLabel(event:EventRow,day?:string){
- const start=pragueDate(event.starts_at), time=pragueTime(event.starts_at);
+ const time=pragueTime(event.starts_at);
  if(specialEventType(event)!==campType)return time;
- if(day)return day===start?time:'Pokračuje';
+ if(day)return day===pragueDate(event.starts_at)?time:'Pokračuje';
  const end=new Date(eventEnd(event)).toISOString();
  const displayDay=(timestamp:string)=>new Date(timestamp).toLocaleDateString('cs-CZ',{timeZone:'Europe/Prague',day:'numeric',month:'numeric'});
  return `${displayDay(event.starts_at)} ${time} – ${displayDay(end)} ${pragueTime(end)}`;

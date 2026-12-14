@@ -220,7 +220,7 @@ const events=[{...base,id:'50000000-0000-4000-8000-000000000001',name:'Fiktivní
      await route.fulfill({json:snapshot,headers:{'access-control-allow-origin':new URL(appUrl).origin}});
     });
     await login(p);
-    await p.getByRole('heading',{name:'Přehled',exact:true}).waitFor();
+    await p.locator('.cloud-dashboard').waitFor();
     const button=p.getByRole('button',{name:'Exportovat členy do JSON',exact:true});
     if(role==='member'){
      assert.equal(await button.count(),0);

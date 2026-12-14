@@ -204,6 +204,40 @@ const events=[{...base,id:'50000000-0000-4000-8000-000000000001',name:'Fiktivní
  async function openMemberEvent(p,event,tab='Účast'){const close=p.getByRole('button',{name:'Zavřít',exact:true});if(await close.count())await close.click();await p.getByRole('navigation').getByRole('button',{name:'Kalendář',exact:true}).filter({visible:true}).first().click();await p.locator('.calendar-event').filter({hasText:event.name}).first().click();await p.getByRole('dialog',{name:event.name,exact:true}).waitFor();await p.getByRole('tab',{name:tab,exact:true}).click();}
  async function themeFromMenu(p,role,label){if(role==='coach'||role==='member'){await p.getByRole('button',{name:'Nastavení',exact:true}).click();await p.getByRole('heading',{name:'Nastavení',exact:true}).waitFor();await p.getByRole('button',{name:label,exact:true}).click();await p.getByRole('navigation').getByRole('button',{name:'Přehled',exact:true}).filter({visible:true}).first().click();await p.getByLabel('Uživatelské menu',{exact:true}).click();}else await p.getByRole('button',{name:label,exact:true}).click();}
  try{
+  if(process.env.STG_CLUB_MEMBER_EXPORT_ONLY==='1'){
+   const snapshot={schemaVersion:1,clubId:club,exportedAt:'2026-10-14T10:00:00Z',members:[
+    {id:member,name:'Fiktivní člen',loginEmail:'login@example.invalid',accountStatus:'linked',
+     invitations:[{email:'invite@example.invalid',status:'accepted'}]}
+   ]};
+   for(const role of ['owner','coach','member']){
+    const {c,page:p}=await context(role);
+    let requests=0;
+    await c.route('**/rest/v1/rpc/export_club_members',async route=>{
+     if(route.request().method()==='OPTIONS'){await route.fallback();return;}
+     assert.deepEqual(route.request().postDataJSON(),{target_club:club});
+     assert.notEqual(role,'member');
+     requests++;
+     await route.fulfill({json:snapshot,headers:{'access-control-allow-origin':new URL(appUrl).origin}});
+    });
+    await login(p);
+    await p.locator('.cloud-dashboard').waitFor();
+    const button=p.getByRole('button',{name:'Exportovat členy do JSON',exact:true});
+    if(role==='member'){
+     assert.equal(await button.count(),0);
+     assert.equal(requests,0);
+    }else{
+     await p.getByRole('navigation').getByRole('button',{name:'Členové',exact:true}).filter({visible:true}).first().click();
+     assert.equal(requests,0,'Email data must be fetched only on demand');
+     const [download]=await Promise.all([p.waitForEvent('download'),button.click()]);
+     assert.equal(download.suggestedFilename(),`trenomi-clenove-${club}-2026-10-14.json`);
+     assert.deepEqual(JSON.parse(require('node:fs').readFileSync(await download.path(),'utf8')),snapshot);
+     assert.equal(requests,1);
+    }
+    await c.close();
+   }
+   console.log('PASS club member JSON export for owner and coach; hidden for member');
+   return;
+  }
   if(process.env.STG_MEMBER_INBOX_LAYOUT_ONLY==='1'){
    const v=await context('member'),p=v.page;
    const camp={...events[0],id:'50000000-0000-4000-8000-000000000075',name:'Podzimní soustředění všech členů klubu a přátel v Beskydech',type:'Soustředění',starts_at:'2026-10-31T08:00:00Z',duration_minutes:3000};

@@ -16,3 +16,7 @@ verify_jwt = false
 [functions.remind-rsvp]
 # Scheduler-only endpoint; handler checks the independent dispatch secret.
 verify_jwt = false
+
+# Public only for holders of a valid invitation; service-only RPC enforces validity and quotas.
+[functions.request-beta-invite]
+verify_jwt = false

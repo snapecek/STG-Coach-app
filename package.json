@@ -28,7 +28,8 @@
     "native:android": "npm run native:sync && cap open android",
     "native:ios": "npm run native:sync && cap open ios",
     "native:doctor": "cap doctor",
-    "native:icons": "capacitor-assets generate --android --ios --iconBackgroundColor \"#101216\" --iconBackgroundColorDark \"#101216\" --splashBackgroundColor \"#101216\" --splashBackgroundColorDark \"#101216\""
+    "native:icons": "capacitor-assets generate --android --ios --iconBackgroundColor \"#101216\" --iconBackgroundColorDark \"#101216\" --splashBackgroundColor \"#101216\" --splashBackgroundColorDark \"#101216\"",
+    "test:beta-invite": "node --test scripts/test-beta-invite.mjs"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "8.0.1",

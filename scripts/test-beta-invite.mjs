@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {betaInviteHandler} from '../supabase/functions/request-beta-invite/handler.ts';
+const token='a'.repeat(64), origin='https://trenomi.example';
+function fixture(status='allowed',fail=false){const calls=[];return {calls,handle:betaInviteHandler(origin+'/',{reserve:async(t,e)=>{calls.push(['reserve',t,e]);return status;},deliver:async(e,url)=>{calls.push(['deliver',e,url]);if(fail)throw Error('private info')}})};}
+function req(body={token,email:'Me@Example.invalid'},opts={}){return new Request(origin+'/functions/v1/request-beta-invite',{method:'POST',headers:{'content-type':'application/json',origin},body:JSON.stringify(body),...opts});}
+test('valid invitation checks first and queues fixed redirect',async()=>{const f=fixture();const r=await f.handle(req());assert.equal(r.status,202);assert.deepEqual(await r.json(),{status:'accepted'});assert.deepEqual(f.calls,[['reserve',token,'me@example.invalid'],['deliver','me@example.invalid',origin+'/?join-invite='+token]]);});
+for(const [state,code] of [['invalid',403],['limited',429],['unexpected',502]])test(state+' never sends',async()=>{const f=fixture(state);assert.equal((await f.handle(req())).status,code);assert.equal(f.calls.length,1);});
+for(const body of [{email:'x@example.invalid'},{token:'bad',email:'x@example.invalid'},{token,email:'bad'},{token,email:'x@example.invalid',redirect:'https://evil.invalid'},{token,email:'x@example.invalid',password:'fake'},null,[]])test('malformed input does not reserve or email '+JSON.stringify(body),async()=>{const f=fixture();assert.equal((await f.handle(req(body))).status,400);assert.equal(f.calls.length,0);});
+test('delivery failure hides provider error',async()=>{const f=fixture('allowed',true);const r=await f.handle(req());assert.equal(r.status,502);assert(!JSON.stringify(await r.json()).includes('private info'));});
+test('untrusted origin rejected',async()=>{const f=fixture();assert.equal((await f.handle(req(undefined,{headers:{origin:'https://evil.invalid','content-type':'application/json'}}))).status,403);assert.equal(f.calls.length,0);});
+test('options delivers no email',async()=>{const f=fixture();assert.equal((await f.handle(new Request(origin,{method:'OPTIONS',headers:{origin}}))).status,204);assert.equal(f.calls.length,0);});
+test('body bounded',async()=>{const f=fixture();assert.equal((await f.handle(req({token,email:'a'.repeat(3000)}))).status,413);assert.equal(f.calls.length,0);});
+test('native origin permitted without accepting caller redirect',async()=>{const f=fixture();const r=await f.handle(req(undefined,{headers:{origin:'capacitor://localhost','content-type':'application/json'}}));assert.equal(r.status,202);assert.equal(r.headers.get('access-control-allow-origin'),'capacitor://localhost');assert.equal(f.calls[1][2],origin+'/?join-invite='+token);});

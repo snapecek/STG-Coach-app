@@ -1,5 +1,7 @@
 # Trenomi
 
+> Uzavřená beta: aktuální návrh serverového registračního průchodu, testy a podmínky nasazení viz [CLOSED_BETA_RELEASE.md](docs/CLOSED_BETA_RELEASE.md). Starší návody níže popisují původní postup; přepnutí Auth vyžaduje samostatné ověření.
+
 Veřejná stránka představuje aplikaci v beta testu; přihlášení zůstává pod tlačítkem **Vstup pro betatestery**. [Chování úvodu a čtecí audit přístupů](docs/BETA_WELCOME.md).
 
 Upozornění členům a trenérům na nové události, změny termínu, místa a zrušení: [nastavení a nasazení migrací 055 a 056](docs/EVENT_CHANGE_NOTIFICATIONS.md). Volba při vytvoření, kopírování, úpravě, rušení a změně série ovládá zvoneček i Web Push; mobilní odběr je dostupný také členům.

@@ -91,6 +91,8 @@ async function run(){
  const existing=await confirm(sharedEmail,old,shared.token);await visible(existing,[club]);
  assert.equal(ok(await admin.auth.admin.listUsers(),'fixture users').users.length,3,'Duplicate account created');
  pass('Existing account OTP fallback, no duplicate account');
+ // Respect the configured one-second local per-address mail cooldown.
+ await sleep(2200);
  const recoveryPrevious=new Set((await messages()).map(m=>m.ID));
  ok(await client().auth.resetPasswordForEmail(sharedEmail,{redirectTo:site}),'password recovery');
  const recovered=await confirm(sharedEmail,recoveryPrevious);

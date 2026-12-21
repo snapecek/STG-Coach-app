@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 30
     env:
       VITE_SUPABASE_URL: https://fictional-trenomi.example.invalid
-      VITE_SUPABASE_ANON_KEY: fictional-test-key
+      VITE_SUPABASE_ANON_KEY: sb_publishable_fictional_test_key
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

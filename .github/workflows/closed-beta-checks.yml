@@ -9,6 +9,7 @@ on:
       - 'supabase/tests/closed_beta_invite_email.sql'
       - 'scripts/test-beta-invite.mjs'
       - 'scripts/check-member-ui.cjs'
+      - 'scripts/check-auth-persistence.cjs'
       - 'scripts/check-database.py'
       - '.github/workflows/closed-beta-checks.yml'
   workflow_dispatch:
@@ -46,3 +47,4 @@ jobs:
           for scenario in STG_SHARE_INVITES_ONLY STG_APPLICATIONS_ONLY STG_BETA_WELCOME_ONLY; do
             env "$scenario=1" npm run test:member-ui
           done
+          STG_UI_BASE_URL=http://127.0.0.1:5173 npm run test:auth-ui

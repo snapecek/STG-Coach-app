@@ -12,14 +12,15 @@ import {feeCents,feeMoney,feeBalance,feeStatus,feeStatusLabels,feeTotals,feeMeth
 const date=(value:string)=>new Date(value.length===10?value+'T12:00:00Z':value).toLocaleDateString('cs-CZ',{timeZone:'Europe/Prague'});
 const value=(form:HTMLFormElement,key:string)=>String(new FormData(form).get(key)||'');
 type Editor={kind:'plan'}|{kind:'charge';type:'membership'|'training'}|{kind:'payment';id:string;paymentId:string}|{kind:'detail';id:string}|{kind:'cancel';id:string}|{kind:'void';id:string}|{kind:'delete-plan';id:string}|{kind:'delete-charge';id:string}|{kind:'recurrence';id:string}|{kind:'delete-charges';charges:FeeCharge[]};
-export function ClubFeesDialog({client,club,onClose,initialChargeId=''}:{initialChargeId?:string;client:SupabaseClient;club:ClubAccess;onClose:()=>void}){
+export function ClubFeesDialog({client,club,onClose,onBusyChange,initialChargeId=''}:{initialChargeId?:string;client:SupabaseClient;club:ClubAccess;onClose?:()=>void;onBusyChange?:(value:boolean)=>void}){
  const staff=canManage(club),today=pragueDate(new Date().toISOString()),[tab,setTab]=useState<'membership'|'training'|'plans'|'help'>('membership'),[search,setSearch]=useState(''),[status,setStatus]=useState(''),[month,setMonth]=useState('');
  const [editor,setEditor]=useState<Editor|null>(initialChargeId?{kind:'detail',id:initialChargeId}:null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[clubData,setClubData]=useState<ClubData>(emptyClubData),[rosterError,setRosterError]=useState(''),[rosterLoading,setRosterLoading]=useState(staff);
  const [checked,setChecked]=useState<string[]>([]);
  const [refreshPending,setRefreshPending]=useState<{next:Editor|null}|null>(null);
  useEffect(()=>setChecked([]),[tab,search,status,month]);
  const ledger=useFeeLedger(client,club.id,busy||!!editor),lock=useRef(false),alive=useRef(true),root=useRef<HTMLDivElement>(null),busyRef=useRef(false);busyRef.current=busy;
- useEffect(()=>{alive.current=true;const previous=document.activeElement as HTMLElement|null;root.current?.focus();const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!busyRef.current)onClose()}if(e.key==='Tab'){const nodes=[...root.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]')||[]].filter(el=>el.getClientRects().length);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&(document.activeElement===last||document.activeElement===root.current)){e.preventDefault();first?.focus()}}};document.addEventListener('keydown',escape,true);return()=>{alive.current=false;document.removeEventListener('keydown',escape,true);previous?.focus()}},[]);
+ useEffect(()=>{onBusyChange?.(busy);return()=>onBusyChange?.(false)},[busy,onBusyChange]);
+ useEffect(()=>{alive.current=true;if(!onClose)return()=>{alive.current=false};const previous=document.activeElement as HTMLElement|null;root.current?.focus();const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!busyRef.current)onClose()}if(e.key==='Tab'){const nodes=[...root.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]')||[]].filter(el=>el.getClientRects().length);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&(document.activeElement===last||document.activeElement===root.current)){e.preventDefault();first?.focus()}}};document.addEventListener('keydown',escape,true);return()=>{alive.current=false;document.removeEventListener('keydown',escape,true);previous?.focus()}},[]);
  useEffect(()=>{if(!staff)return;let active=true;setRosterLoading(true);loadClubData(client,club).then(d=>{if(active){setClubData(d);setRosterError('')}}).catch(e=>{if(active)setRosterError((e as Error).message)}).finally(()=>{if(active)setRosterLoading(false)});return()=>{active=false}},[client,club.id,staff]);
  async function finishRefresh(next:Editor|null){
   await ledger.refresh();if(alive.current){setEditor(next);setRefreshPending(null)}
@@ -44,8 +45,9 @@ export function ClubFeesDialog({client,club,onClose,initialChargeId=''}:{initial
  const totals=feeTotals(visible,data.payments,today),selectedPlan=editor&&'id' in editor?data.plans.find(p=>p.id===editor.id):undefined;
  function receipt(charge:FeeCharge){open({kind:'payment',id:charge.id,paymentId:crypto.randomUUID()})}
  useAutoRefresh(client,club.id,{canRefresh:()=>staff&&!busy&&!editor&&!rosterLoading,load:signal=>loadClubData(client,club,signal),apply:d=>{setClubData(d);setRosterError('')},onError:e=>setRosterError((e as Error).message)});
- return createPortal(<div className="overlay fees-overlay" onClick={()=>{if(!busy)onClose()}}><div className="dialog fees-dialog" ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Klubové příspěvky" onClick={e=>e.stopPropagation()}>
-  <button className="close" aria-label="Zavřít příspěvky" disabled={busy} onClick={onClose}><X size={20}/></button>
+ const content=<div className={onClose?'dialog fees-dialog':'settings-panel fees-dialog'} ref={root} tabIndex={-1}
+  role={onClose?'dialog':'region'} aria-modal={onClose?true:undefined} aria-label="Klubové příspěvky" onClick={e=>e.stopPropagation()}>
+  {onClose&&<button className="close" aria-label="Zavřít příspěvky" disabled={busy} onClick={onClose}><X size={20}/></button>}
   <header className="fees-heading"><WalletCards size={25}/><div><span className="eyebrow">{club.name}</span><h2>Klubové příspěvky</h2></div></header>
   <p className="muted fees-intro">{staff?'Ruční evidence předpisů a přijatých úhrad v Kč.':'Vaše členské příspěvky a platby za tréninky. Úhradu zapisuje trenér po přijetí platby.'}</p>
   {(error||ledger.error)&&<p role="alert" className="auth-error">{error||ledger.error} {!editor&&<button onClick={ledger.reload}>Načíst znovu</button>}</p>}{notice&&<p role="status" className="notice">{notice}</p>}
@@ -70,7 +72,8 @@ export function ClubFeesDialog({client,club,onClose,initialChargeId=''}:{initial
    </>}
    </div>
   </>}
- </div></div>,document.body);
+ </div>;
+ return onClose?createPortal(<div className="overlay fees-overlay" onClick={()=>{if(!busy)onClose()}}>{content}</div>,document.body):content;
 }
 function FeePlanForm({busy,onSave}:{busy:boolean;onSave:(form:HTMLFormElement)=>void}){return <form className="fee-editor" onSubmit={e=>{e.preventDefault();onSave(e.currentTarget)}}><h3>Nová členská sazba</h3><fieldset disabled={busy}><label>Název sazby<input name="name" aria-label="Název sazby" required maxLength={100} placeholder="Členský příspěvek"/></label><div className="form-grid"><label>Období<select name="frequency" aria-label="Období sazby"><option value="monthly">Měsíčně</option><option value="yearly">Ročně</option></select></label><label>Částka na osobu (Kč)<input name="amount" aria-label="Částka sazby" inputMode="decimal" required placeholder="500"/></label></div><button className="primary">Uložit sazbu</button></fieldset></form>}
 function FeeChargeForm({type,plans,data,busy,today,onSave}:{type:'membership'|'training';plans:FeePlan[];data:ClubData;busy:boolean;today:string;onSave:(form:HTMLFormElement,ids:string[],planId:string|null,eventId:string|null,period:string|null)=>void}){

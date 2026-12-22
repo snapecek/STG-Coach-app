@@ -1,0 +1,16 @@
+.race-register {display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.race-register .panel-title,.race-register .row-actions,.registration-line,.race-fields {
+ display:flex;flex-wrap:wrap;gap:12px;align-items:center;
+}
+.race-register .panel-title> :first-child,.registration-line strong {flex:1 1 11rem}
+.race-register .panel-title h3 {margin:.3rem 0}
+.race-fields {align-items:end;min-width:0;border:0;padding:0}
+.race-fields label {flex:1 1 10rem;min-width:0;margin:0}
+.race-register .race-card {min-width:0;margin:0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.race-card .race-fields {padding:16px 0;border-block:1px solid var(--border)}
+.race-card small {color:var(--muted);line-height:1.55}
+.race-fields small {flex-basis:100%}
+.registration-line {border-top:1px solid var(--border);padding-top:12px;font-size:.9rem}
+.registration-line [data-state=unpaid] {font-weight:700;color:var(--orange)}
+.race-register button,.race-fields button {white-space:normal;height:auto;min-height:40px}
+.race-register select,.race-fields input {width:100%;min-width:0}

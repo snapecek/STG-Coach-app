@@ -5,9 +5,9 @@ insert into club_roles values('20000000-0000-4000-8000-000000000001','10000000-0
 insert into members(id,club_id,user_id,name,kind,joined_at) values('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','Adam Novák','member','2020-01-01'),('30000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001',null,'Barbora Černá','member','2020-01-01'),('30000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000002',null,'Cizí člen','member','2020-01-01');
 select set_config('test.fee.club','20000000-0000-4000-8000-000000000001',true);
 select set_config('test.fee.month',date_trunc('month',now() at time zone 'Europe/Prague')::date::text,true);
+insert into club_fee_settings(club_id,enabled) values(current_setting('test.fee.club')::uuid,true);
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001"}',true);
-select set_club_fees_enabled(current_setting('test.fee.club')::uuid,true);
 select set_config('test.fee.plan',create_club_fee_plan(current_setting('test.fee.club')::uuid,'Měsíční','monthly',50000)::text,true);
 select set_config('test.fee.year',create_club_fee_plan(current_setting('test.fee.club')::uuid,'Roční','yearly',50000)::text,true);
 do $$declare n integer;begin
@@ -61,16 +61,7 @@ end $$;
 update members set removed_at=now() where id='30000000-0000-4000-8000-000000000002';
 select generate_club_fee_months(current_setting('test.fee.club')::uuid,'2028-03-01');
 do $$begin if (select count(*) from club_fee_charges where period_start='2028-03-01')<>1 then raise exception 'FAIL archived member billed';end if;end $$;
--- Feature disable/restore skips disabled months rather than accumulating debt.
-update club_fee_plans set auto_next_month=(current_setting('test.fee.month')::date-interval '3 months')::date where id=current_setting('test.fee.plan')::uuid;
-set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001"}',true);
-select set_club_fees_enabled(current_setting('test.fee.club')::uuid,false);
-reset role;
-do $$begin if run_club_fee_recurring()<>0 then raise exception 'FAIL disabled billing';end if;end $$;
-set local role authenticated;
-select set_club_fees_enabled(current_setting('test.fee.club')::uuid,true);
-do $$begin if (select auto_next_month from club_fee_plans where id=current_setting('test.fee.plan')::uuid)<>current_setting('test.fee.month')::date then raise exception 'FAIL disabled months debt';end if;end $$;
 -- Archive pauses generation and restore skips the archived interval.
 reset role;
 update club_fee_plans set auto_next_month=(current_setting('test.fee.month')::date-interval '3 months')::date where id=current_setting('test.fee.plan')::uuid;

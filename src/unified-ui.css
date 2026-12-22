@@ -37,3 +37,63 @@
 :is(.cloud-card,.dialog,.app-help-dialog) h3{font-size:var(--ui-subtitle)!important}
 /* Account actions keep the reference's one-action-per-row layout when wider. */
 @media(min-width:901px){.workspace-header .user-menu-panel>button{display:flex;width:100%;justify-content:flex-start;text-align:left}}
+
+.coach-section-layout {
+ display:grid;
+ grid-template-columns:minmax(9rem,12rem) minmax(0,1fr);
+ align-items:start;
+ gap:clamp(1rem,2vw,2rem);
+}
+.coach-section-content {min-width:0}
+.coach-section-nav {display:grid;gap:.35rem}
+.coach-section-nav button {
+ text-align:start;
+ white-space:normal;
+ padding:.75rem;
+ border-inline-start:3px solid transparent;
+}
+.coach-section-nav button[aria-current="page"] {
+ border-inline-start-color:var(--orange);
+ background:color-mix(in srgb,var(--orange) 12%,var(--surface));
+ font-weight:700;
+}
+.coach-section-content .membership-admissions {grid-template-columns:minmax(0,1fr)}
+.training-journal-detail .journal-completion-actions {
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));
+ align-items:stretch;
+}
+.training-journal-detail .journal-completion-actions > button {
+ display:flex;align-items:center;justify-content:center;gap:.4rem;
+ height:auto;min-height:44px;white-space:normal;overflow-wrap:anywhere;
+}
+.training-journal-detail .journal-completion-actions > p {grid-column:1/-1}
+.coach-calendar.is-month .coach-calendar-scroll .calendar-day .calendar-event {display:block}
+@media (max-width:760px) {
+ .coach-section-layout {grid-template-columns:minmax(0,1fr)}
+ .coach-section-nav {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .coach-calendar-scroll {overflow-x:auto;min-width:0;overscroll-behavior-x:contain;scroll-snap-type:x mandatory}
+ .coach-calendar-scroll .calendar-week span {scroll-snap-align:start}
+ .coach-calendar .coach-calendar-scroll :is(.calendar-week,.calendar-grid) {
+  display:grid;
+  width:max(calc(700% / 3),49rem);
+  box-sizing:border-box;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+ }
+ .coach-calendar .coach-calendar-scroll .calendar-week {gap:1px;padding-inline:1px}
+ .coach-calendar .coach-calendar-scroll .calendar-day {
+  display:block;padding:.35rem;min-height:6rem;
+ }
+ .coach-calendar .coach-calendar-scroll .calendar-event b {
+  font-size:.875rem;line-height:1.35;white-space:normal;overflow-wrap:anywhere;
+ }
+ .coach-calendar .coach-calendar-scroll .calendar-event-meta time {font-size:.8rem}
+}
+
+.training-journal .journal-pagination button {
+ display:inline-flex;align-items:center;justify-content:center;
+ min-width:44px;min-height:44px;height:auto;
+}
+.training-journal .journal-record-link {
+ white-space:normal;overflow-wrap:anywhere;height:auto;
+}

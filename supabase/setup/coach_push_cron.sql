@@ -14,3 +14,10 @@ select cron.schedule('trenomi-coach-rsvp-push','* * * * *',$job$
   body:='{}'::jsonb,timeout_milliseconds:=95000
  );
 $job$);
+
+-- On fresh installs pg_cron may have been enabled after migration 063.
+do $$begin
+ if to_regprocedure('public.queue_race_reminders(timestamptz)') is not null then
+  perform cron.schedule('trenomi-race-reminders','0 * * * *','select public.queue_race_reminders()');
+ end if;
+end $$;

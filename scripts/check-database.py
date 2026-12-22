@@ -18,7 +18,7 @@ try:
   except subprocess.CalledProcessError:sleep(1)
  else:raise RuntimeError('PostgreSQL did not start')
  tests=['tenant_access','club_management','journal_photos','race_results','distinct_races','member_access','training_capacity','training_groups','event_tasks','training_series','weekly_goals','journal_distance','attendance_matrix','training_performances','race_teams','training_games','member_event_roster','race_companion','preset_library_team_games','open_races','event_type_colors','communication','private_chat','member_guests','chat_mentions','club_settings','owner_controls_archive','club_activity','membership_applications','member_join_dates','recorded_training_guests','shareable_club_invitations','training_cover_photo','member_training_photos','event_location_map','saved_event_locations','coach_rsvp_push','club_fees','fee_deletion_recurring','bulk_fee_deletion','member_rsvp_email','workspace_sync_notifications','training_icons','race_icons','ocr_trail_icons','club_live_sync','triathlon_icons','run_workout_icons','hiit_kettlebell_icons','race_tools','complete_without_data','closed_beta_invite_email']
- tests.extend(['event_change_notifications','event_creation_notifications','special_events','club_member_export'])
+ tests.extend(['event_change_notifications','event_creation_notifications','special_events','club_member_export','race_registrations'])
  files=[root/'supabase/tests/local-bootstrap.sql',*sorted((root/'supabase/migrations').glob('*.sql')),*[root/f'supabase/tests/{test}.sql' for test in tests]]
  for file in files:
   if file.name=='202610220050_curated_triathlon_icons.sql':sql((root/'supabase/tests/triathlon_migration_seed.sql').read_text())
@@ -104,7 +104,7 @@ try:
  fee_member='30000000-0000-4000-8000-000000000099'
  sql(f"insert into auth.users(id) values('{fee_owner}');insert into club_roles values('{club}','{fee_owner}','owner');")
  def fee_auth(statement):return f"begin;set local role authenticated;select set_config('request.jwt.claims','{{\"sub\":\"{fee_owner}\"}}',true);{statement};commit;"
- sql(fee_auth(f"select set_club_fees_enabled('{club}',true);select create_club_fee_charges('{club}',array['{fee_member}']::uuid[],'training','Hala',8000,current_date,null,null,'{event}')"))
+ sql(fee_auth(f"select create_club_fee_charges('{club}',array['{fee_member}']::uuid[],'training','Hala',8000,current_date,null,null,'{event}')"))
  charge=sql(f"select id from club_fee_charges where club_id='{club}' and member_id='{fee_member}';").strip()
  receipt_a='60000000-0000-4000-8000-000000000090';receipt_b='60000000-0000-4000-8000-000000000091'
  writer=subprocess.Popen(['docker','--host=unix:///var/run/docker.sock','exec','-i',name,'psql','-U','postgres','-v','ON_ERROR_STOP=1','-At'],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)

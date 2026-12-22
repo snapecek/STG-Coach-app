@@ -39,6 +39,7 @@ export const helpTopics:Record<HelpRole,HelpTopic[]>={member:[
  ],note:'Odpověď Přijdu není zapsaná docházka. Skutečnou přítomnost po akci potvrzuje trenér.'},
  {id:'races',title:'Závody a doprovod',summary:'U závodů se odpovídá Zúčastním se, Možná, Nezúčastním se nebo Doprovod.',items:[
   'Zkontrolujte organizační pokyny, disciplínu, místo a případný odkaz na pořadatele.',
+  'V Můj účet → Nastavení → Můj profil → Registrace na závody zvolte Mám zájem nebo Chci registrovat. U závodů Spartan se vám poté zobrazí termíny zdražení.',
   'Zúčastním se v Trenomi slouží klubu pro přehled. Nenahrazuje registraci ani zaplacení startovného u pořadatele.',
   'Doprovod vyberte, pokud pojedete s týmem, ale nebudete závodit. Doprovod nepotřebuje závodní výsledek.',
  ]},
@@ -66,12 +67,12 @@ export const helpTopics:Record<HelpRole,HelpTopic[]>={member:[
 ],coach:[
  {id:'overview',title:'Přehled a základní či pokročilé zobrazení',summary:'Přehled shrnuje nejbližší akci, položky k vyřízení a týdenní plán.',items:[
   'Z Přehledu otevřete účast nebo událost, kterou potřebujete vyřídit. Kalendář slouží k plánování, Docházka k hromadné kontrole a Deník k zápisu skutečného průběhu.',
-  'V Můj účet → Nastavení přepnete Základní / Pokročilý nad volbou motivu. Pokročilý režim navíc ukáže Analýzu a Šablony.',
+  'V Můj účet → Nastavení → Vzhled aplikace přepnete rozsah zobrazení formuláře události. Analýzu a Šablony najdete ve Správě.',
   'Přepnutí režimu pouze zjednodušuje nabídku. Již uložené události, šablony ani výsledky nemaže.',
  ]},
  {id:'members',title:'Členové, pozvánky a přihlášky',summary:'Členy můžete zadat sami, pozvat e-mailem nebo sdílet registrační odkaz.',items:[
   'Pokud člena znáte, přidejte jeho záznam a pošlete osobní pozvánku e-mailem. U záznamu sledujte stav a datum odeslání.',
-  'Pokud neznáte jméno nebo e-mail, použijte registrační pozvánku či odkaz pro sdílení. Zájemce vyplní údaje sám a vy poté schválíte jeho přihlášku.',
+  'V části Členové → Pozvánky odešlete e-mail nebo zkopírujte odkaz. Pod formulářem pro ruční přidání člena schválíte klubové přihlášky.',
   'Nevyřízenou pozvánku lze zaslat znovu nebo odebrat. Než vytvoříte nový záznam, ověřte, že člověk už není v evidenci jako člen nebo host.',
   'Host bez účtu zůstává v evidenci a lze ho později vybrat znovu. Odebrání z klubu nezaměňujte s odebráním ze soupisky jedné události.',
  ]},
@@ -80,13 +81,14 @@ export const helpTopics:Record<HelpRole,HelpTopic[]>={member:[
   'K místu můžete přidat mapu, označit bod a šipkou ukázat přístup. Uložte často používané místo pro příště; člen pak může otevřít navigaci.',
   'U soustředění vyberte začátek a konec alespoň v následujícím dni. Pokud zaškrtnete upozornění, členové a trenéři dostanou i informaci o změně samotného konce.',
   'U opakované série vždy zkontrolujte, kterých termínů se změna týká. U skupinového tréninku ověřte správnou skupinu a soupisku.',
+  'V Členové → Registrace zařaďte závod do kategorie a u Spartan zadejte termíny zdražení. U každého člena evidujte stav registrace, startovné a splatnost. Po přijetí platby zvolte Zaplaceno.',
   'Závod lze založit i bez účastníků. Členové se přidají odpovědí později; Zúčastním se nenahrazuje registraci u pořadatele. Doprovod evidujte odděleně.',
  ],note:'Zrušit událost ponechá záznam jako zrušený. Smazat událost odstraňuje její záznamy; před potvrzením si přečtěte upozornění.'},
  {id:'attendance',title:'Odpovědi členů a skutečná docházka',summary:'Přihlášení říká, co člen plánuje. Docházka potvrzuje, co se skutečně stalo.',items:[
   'V záložce Účast jsou nejprve potvrzení účastníci, dále ostatní odpovědi a nakonec lidé bez odpovědi. Doprovod a čekací listina mají vlastní skupinu.',
   'Po akci ověřte seznam tlačítky A (ano), O (omluvil se), N (ne). Přijdu se předvyplní jako A, ostatní odpovědi a lidé bez odpovědi jako N. Omluvení vyberte ručně pomocí O.',
   'Opravte jen rozdíly a zvolte Schválit docházku (v tabulce Uložit docházku). Při rozepsaných změnách je volba bez úprav zablokovaná. Pokud seznam souhlasí, použijte Schválit docházku bez úprav: ověří se celý seznam najednou. Samotné přepnutí A/O/N nic neukládá; dříve ověřené záznamy zůstávají zachované.',
-  'V hromadné Docházce přepínejte Tréninky / Závody a použijte období, skupinu či hledání. Členové a hosté mají vlastní oddíly; na mobilu se tabulka posouvá vodorovně.',
+  'V sekci Členové → Docházka přepínejte Tréninky / Závody a použijte období, skupinu či hledání. Členové a hosté mají vlastní oddíly; na mobilu se tabulka posouvá vodorovně.',
   'U uplynulého tréninku můžete přidat nového hosta nebo vybrat uloženého. Zkontrolujte jeho docházku a nezakládejte stejného člověka opakovaně.',
  ],note:'Čekací listina není potvrzené místo. Omluvení se do procenta skutečné účasti nepočítají.'},
  {id:'journal',title:'Deník, výsledky a dokončení události',summary:'Po akci doplňte skutečný průběh a poté událost dokončete.',items:[
@@ -101,22 +103,22 @@ export const helpTopics:Record<HelpRole,HelpTopic[]>={member:[
   'Na mobilu fotografii posouvejte prstem a přibližujte dvěma prsty. Na PC použijte ovládání editoru. Před exportem zkontrolujte čitelnost a to, zda grafika nezakrývá důležité části fotografie.',
  ]},
  {id:'templates',title:'Šablony, pomůcky a Analýza',summary:'Šablony šetří opakované zadávání, Analýza vyhodnocuje zapsané údaje.',items:[
-  'V pokročilém režimu najdete Šablony pro tréninky, závody, pomůcky a minihry. U závodu si připravte například OCR Sprint, Super, Beast či Ultra a později změňte místo nebo název.',
+  'V sekci Správa najdete Šablony pro tréninky, závody, pomůcky a minihry. U závodu si připravte například OCR Sprint, Super, Beast či Ultra a později změňte místo nebo název.',
   'Šablonu vyberte při vytváření události. Může obsahovat i uloženou mapu; před uložením vždy ověřte datum, místo a další proměnlivé údaje.',
   'Změna šablony nepřepisuje již vytvořené události. Ty upravte samostatně nebo přes správu série.',
   'V Analýze zvolte období, události, typ a člena. Týdenní objem a cíle patří celému klubu a aktuálnímu týdnu; filtry pod nimi ovlivňují následující statistiky.',
  ]},
- {id:'fees',title:'Klubové příspěvky a platby',summary:'Správce zapne evidenci, trenéři zadávají předpisy a potvrzují přijaté úhrady.',items:[
-  'Po zapnutí v Nastavení otevřete ikonu příspěvků mezi dresy a chatem. Rozlišujte členské příspěvky a platby za jednotlivé tréninky.',
+ {id:'fees',title:'Klubové příspěvky a platby',summary:'Trenéři zadávají předpisy a potvrzují přijaté úhrady.',items:[
+  'V sekci Správa otevřete záložku Finance. Rozlišujte členské příspěvky a platby za jednotlivé tréninky.',
   'Pro členství založte sazbu a předpisy. U měsíční sazby lze nastavit automatické měsíční vytváření; ověřte zahrnuté členy, začátek a den splatnosti.',
   'Po přijetí peněz zapište úhradu ke správnému předpisu. Člen vidí vlastní dluh a splatnost; aplikace platbu sama neprovede ani automaticky nepozná převod.',
   'Chybné předpisy lze vybrat zaškrtávátky a hromadně smazat. Před potvrzením zkontrolujte vybrané položky; podrobnosti najdete v Nápovědě vedle Sazeb.',
  ]},
  messages,
  {id:'notifications',title:'Upozornění a připomínání účasti',summary:'Zvoneček ukazuje upozornění v aplikaci, mobilní oznámení se povolují zvlášť.',items:[
-  'V Nastavení → Mobilní oznámení povolte na daném zařízení upozornění na odpovědi členů. Obsahují jméno, odpověď a počet přihlášených.',
+  'V Nastavení → Notifikace → Mobilní oznámení povolte na daném zařízení upozornění na odpovědi členů. Obsahují jméno, odpověď a počet přihlášených.',
   'Na iPhonu je pro tato oznámení potřeba podporovaný iOS a aplikace přidaná na plochu. Povolte oznámení také v systému; Nerušit či úspora energie mohou doručení ovlivnit.',
-  'Je-li odesílání zprovozněné, členům bez odpovědi se přibližně 24 hodin před akcí posílá e-mailová připomínka. Stav odesílání ověřte v Nastavení → Oznámení a e-maily.',
+  'Je-li odesílání zprovozněné, členům bez odpovědi se přibližně 24 hodin před akcí posílá e-mailová připomínka. Stav odesílání ověřte v Nastavení → Notifikace.',
  ]},
  {id:'admin',title:'Správa klubu a oprávnění',summary:'Trenér spravuje sportovní provoz, hlavní správce navíc nastavení klubu a trenéry.',items:[
   'V Nastavení → Vzhled aplikace vyberte jeden z osmi barevných motivů. Jde o osobní volbu uloženou k vašemu účtu; výchozí Limetka používá ostrou limetkovou, motiv Trenomi nabízí značkovou oranžovou. Barvy disciplín a logo se tím nemění.',

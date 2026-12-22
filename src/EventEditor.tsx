@@ -20,7 +20,7 @@ import {campType,socialType,specialEventType,maxCampMinutes} from './specialEven
 import {pragueTimestamp} from './clubData';
 import {eventEnd,pragueDate,pragueTime} from './management';
 export type EventDraft={notify_people?:boolean;guests?:RaceGuestDraft[];training_icon?:TrainingIconChoice;event_location?:EventLocation|null;name:string;place:string;type:string;plan:string;duration_minutes:number;event_kind:'training'|'race';date:string;time:string;count:number;selectedDates?:string[];template_id:string|null;race_distance_km:number|null;race_registration_url:string;entrants:string[];capacity:number|null;group_id:string|null};
-export function EventEditor({compact=false,client,club,colors=[],onColorChange,event,copyFrom,initialEntrants=[],templates,raceTemplates=[],members,eventTypes=[],groups=[],initialGroup='',date,busy,saveError='',onSave,onCancel}:{compact?:boolean;client:SupabaseClient;club:ClubAccess;colors?:EventTypeColor[];onColorChange?:(kind:EventRow['event_kind'],type:string,color:string|null)=>Promise<void>;event?:EventRow;copyFrom?:EventRow;initialEntrants?:string[];groups?:TrainingGroup[];initialGroup?:string;templates:TemplateRow[];raceTemplates?:ClubPreset[];members:MemberRow[];eventTypes?:Pick<EventRow,'event_kind'|'type'>[];date:string;busy:boolean;saveError?:string;onSave:(draft:EventDraft)=>void;onCancel?:()=>void}){
+export function EventEditor({initialKind="training",compact=false,client,club,colors=[],onColorChange,event,copyFrom,initialEntrants=[],templates,raceTemplates=[],members,eventTypes=[],groups=[],initialGroup='',date,busy,saveError='',onSave,onCancel}:{initialKind?:'race'|'training';compact?:boolean;client:SupabaseClient;club:ClubAccess;colors?:EventTypeColor[];onColorChange?:(kind:EventRow['event_kind'],type:string,color:string|null)=>Promise<void>;event?:EventRow;copyFrom?:EventRow;initialEntrants?:string[];groups?:TrainingGroup[];initialGroup?:string;templates:TemplateRow[];raceTemplates?:ClubPreset[];members:MemberRow[];eventTypes?:Pick<EventRow,'event_kind'|'type'>[];date:string;busy:boolean;saveError?:string;onSave:(draft:EventDraft)=>void;onCancel?:()=>void}){
  const prefill=event||copyFrom;
  const [notifyPeople,setNotifyPeople]=useState(true);
  const [guests,setGuests]=useState<RaceGuestDraft[]>([]),[pendingGuest,setPendingGuest]=useState(false),[guestError,setGuestError]=useState('');
@@ -40,7 +40,7 @@ export function EventEditor({compact=false,client,club,colors=[],onColorChange,e
  const [endTime,setEndTime]=useState(prefill?pragueTime(new Date(eventEnd(prefill)).toISOString()):'18:00');
  const camp=special===campType;
  const [location,setLocation]=useState<EventLocation|null>(prefill?.event_location||null);
- const [kind,setKind]=useState<'training'|'race'>(prefill?.event_kind||'training'),[templateId,setTemplateId]=useState(copyFrom?'':event?.template_id||''),[entrants,setEntrants]=useState<string[]>(initialEntrants);
+ const [kind,setKind]=useState<'training'|'race'>(prefill?.event_kind||initialKind),[templateId,setTemplateId]=useState(copyFrom?'':event?.template_id||''),[entrants,setEntrants]=useState<string[]>(initialEntrants);
  const [name,setName]=useState(prefill?.name||''),[place,setPlace]=useState(prefill?.place||''),[dateValue,setDateValue]=useState(event?pragueDate(event.starts_at):date),[timeValue,setTimeValue]=useState(prefill?pragueTime(prefill.starts_at):'18:00');
  const minimumCampEnd=dateValue?new Date(Date.parse(dateValue)+86400000).toISOString().slice(0,10):'';
  const campDayOffset=prefill&&specialEventType(prefill)===campType

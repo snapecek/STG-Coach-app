@@ -14,10 +14,12 @@ select set_config('test.fee.club','20000000-0000-4000-8000-000000000001',true);
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001"}',true);
 do $$begin
- if get_club_fees_enabled(current_setting('test.fee.club')::uuid) then raise exception 'FAIL enabled by default';end if;
- begin perform create_club_fee_plan(current_setting('test.fee.club')::uuid,'Členské','monthly',50000);raise exception 'FAIL disabled write';exception when raise_exception then if sqlerrm<>'Fees disabled' then raise;end if;end;
+ if not get_club_fees_enabled(current_setting('test.fee.club')::uuid) then raise exception 'FAIL coach finance unavailable';end if;
+ begin perform set_club_fees_enabled(current_setting('test.fee.club')::uuid,false);raise exception 'FAIL owner toggled';exception when insufficient_privilege then null;end;
 end $$;
-select set_club_fees_enabled(current_setting('test.fee.club')::uuid,true);
+reset role;
+insert into club_fee_settings(club_id,enabled) values(current_setting('test.fee.club')::uuid,true);
+set local role authenticated;
 select set_config('test.fee.plan',create_club_fee_plan(current_setting('test.fee.club')::uuid,'Členské','monthly',50000)::text,true);
 do $$declare n integer;begin
  n:=create_club_fee_charges(current_setting('test.fee.club')::uuid,array['30000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002']::uuid[],'membership','ignored',1,current_date,'2026-10-20',current_setting('test.fee.plan')::uuid);
@@ -83,11 +85,6 @@ do $$begin
 end $$;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001"}',true);
 update members set removed_at=null where id='30000000-0000-4000-8000-000000000001';
-select set_club_fees_enabled(current_setting('test.fee.club')::uuid,false);
-do $$begin
- if exists(select 1 from club_fee_charges) then raise exception 'FAIL disabled data exposure';end if;
-end $$;
-select set_club_fees_enabled(current_setting('test.fee.club')::uuid,true);
 do $$declare backup jsonb;begin
  backup:=export_club_backup(current_setting('test.fee.club')::uuid);
  if jsonb_array_length(backup->'tables'->'club_fee_charges')<>4 or jsonb_array_length(backup->'tables'->'club_fee_payments')<>1 then raise exception 'FAIL financial backup';end if;

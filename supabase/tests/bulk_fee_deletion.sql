@@ -7,7 +7,6 @@ select set_config('test.fee.club','20000000-0000-4000-8000-000000000001',true);
 select set_config('test.fee.month',date_trunc('month',now() at time zone 'Europe/Prague')::date::text,true);
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001"}',true);
-select set_club_fees_enabled(current_setting('test.fee.club')::uuid,true);
 select set_config('test.fee.plan',create_club_fee_plan(current_setting('test.fee.club')::uuid,'Měsíční','monthly',50000)::text,true);
 select set_config('test.fee.year',create_club_fee_plan(current_setting('test.fee.club')::uuid,'Roční','yearly',50000)::text,true);
 select create_club_fee_charges(current_setting('test.fee.club')::uuid,array['30000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002']::uuid[],'membership','',null,current_date,current_setting('test.fee.month')::date,current_setting('test.fee.plan')::uuid,null);

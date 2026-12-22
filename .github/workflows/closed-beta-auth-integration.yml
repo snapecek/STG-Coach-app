@@ -1,0 +1,93 @@
+name: Closed beta Auth integration
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/Registration.tsx'
+      - 'supabase/**'
+      - 'scripts/test-beta-auth-integration.mjs'
+      - '.github/workflows/closed-beta-auth-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  auth-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v3
+        with:
+          version: '2.98.2'
+      - name: Start disposable Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD
+          stack="$(mktemp -d)"
+          printf 'STACK_DIR=%s\n' "$stack" >> "$GITHUB_ENV"
+          cd "$stack"
+          supabase --version
+          supabase init
+          cp -r "$GITHUB_WORKSPACE/supabase/migrations" supabase/
+          mkdir -p supabase/functions
+          cp -r "$GITHUB_WORKSPACE/supabase/functions/request-beta-invite" supabase/functions/
+          printf 'APP_URL=https://trenomi-ci.example.invalid/\n' > supabase/functions/.env
+          python3 - <<'PY'
+          from pathlib import Path
+          import re,tomllib
+          p=Path('supabase/config.toml')
+          s=p.read_text()
+          def set_key(section,key,value):
+              global s
+              pattern=r'(?m)^\['+re.escape(section)+r'\][ \t]*\n'
+              m=re.search(pattern,s)
+              assert m,section
+              start=m.end()
+              end=re.search(r'(?m)^\[',s[start:])
+              end=start+end.start() if end else len(s)
+              chunk=s[start:end]
+              key_pattern=r'(?m)^'+re.escape(key)+r'\s*=.*$'
+              if re.search(key_pattern,chunk): chunk=re.sub(key_pattern,key+' = '+value,chunk,count=1)
+              else: chunk=key+' = '+value+'\n'+chunk
+              s=s[:start]+chunk+s[end:]
+          set_key('db','major_version','17')
+          set_key('db.seed','enabled','false')
+          set_key('auth','site_url','"https://trenomi-ci.example.invalid/"')
+          set_key('auth','additional_redirect_urls','["https://trenomi-ci.example.invalid/**"]')
+          set_key('auth','enable_signup','false')
+          set_key('auth','enable_anonymous_sign_ins','false')
+          set_key('auth.email','enable_confirmations','true')
+          set_key('auth.email','max_frequency','"1s"')
+          set_key('auth.rate_limit','email_sent','100')
+          s+='\n[functions.request-beta-invite]\nverify_jwt = false\n'
+          c=tomllib.loads(s)
+          assert not c['auth']['enable_signup'] and c['auth']['email']['enable_confirmations']
+          p.write_text(s)
+          PY
+          supabase start --help
+          supabase start > "$RUNNER_TEMP/trenomi-supabase-start.log" 2>&1 || { tail -n 40 "$RUNNER_TEMP/trenomi-supabase-start.log"; exit 1; }
+          supabase status -o env > "$RUNNER_TEMP/trenomi-local.env"
+          # The CLI produced these credentials locally; never use repository or hosted secrets.
+          source "$RUNNER_TEMP/trenomi-local.env"
+          test "$API_URL" = "http://127.0.0.1:54321" || test "$API_URL" = "http://localhost:54321"
+          echo "::add-mask::$ANON_KEY"
+          echo "::add-mask::$SERVICE_ROLE_KEY"
+          printf 'LOCAL_ANON_KEY=%s\nLOCAL_SERVICE_ROLE_KEY=%s\n' "$ANON_KEY" "$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+      - name: Run real Auth and captured email integration
+        run: node scripts/test-beta-auth-integration.mjs
+      - name: Stop disposable stack
+        if: always()
+        shell: bash
+        run: |
+          if [ -n "${STACK_DIR:-}" ] && [ -f "$STACK_DIR/supabase/config.toml" ]; then
+            cd "$STACK_DIR"
+            supabase stop --help
+            supabase stop --no-backup
+            rm -rf "$STACK_DIR"
+          fi

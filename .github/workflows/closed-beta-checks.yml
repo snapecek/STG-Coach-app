@@ -1,0 +1,67 @@
+name: Closed beta checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/Registration.tsx'
+      - 'public/navod-clenove*'
+      - 'public/navod-clenove/**'
+      - 'supabase/functions/request-beta-invite/**'
+      - 'supabase/migrations/*closed_beta*'
+      - 'supabase/tests/closed_beta_invite_email.sql'
+      - 'scripts/test-beta-invite.mjs'
+      - 'scripts/check-member-ui.cjs'
+      - 'scripts/check-auth-persistence.cjs'
+      - 'scripts/check-database.py'
+      - '.github/workflows/closed-beta-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VITE_SUPABASE_URL: https://fictional-trenomi.example.invalid
+      VITE_SUPABASE_ANON_KEY: sb_publishable_fictional_test_key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:beta-invite
+      - run: npm test
+      - run: npm run build
+      - name: Verify the closed-beta registration guide
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync, existsSync} from 'node:fs';
+          const html = readFileSync('dist/navod-clenove.html', 'utf8');
+          assert(html.includes('Poslat ověřovací odkaz'));
+          assert(html.includes('Samostatná veřejná registrace není'));
+          assert(!html.includes('Můžete se přihlásit sami'));
+          for (const path of ['navod-clenove.pdf','navod-clenove.png','navod-clenove/01-registrace.png','navod-clenove/02-email.png']) {
+            assert(!html.includes('/'+path), 'Stale guide link: '+path);
+            assert(!existsSync('dist/'+path), 'Stale guide asset: '+path);
+          }
+          for (const [,path] of html.matchAll(/(?:href|src)="(\/[^"]+)"/g)) assert(existsSync('dist'+path), 'Missing asset: '+path);
+          JS
+      - run: npm run test:database
+      - run: npx playwright install --with-deps chromium
+      - name: Run fictional browser flows
+        run: |
+          npm run dev -- --port 5173 --strictPort > /tmp/trenomi-ci-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 50); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:5173/ >/dev/null
+          for scenario in STG_SHARE_INVITES_ONLY STG_APPLICATIONS_ONLY STG_BETA_WELCOME_ONLY; do
+            env "$scenario=1" npm run test:member-ui
+          done
+          STG_UI_BASE_URL=http://127.0.0.1:5173 npm run test:auth-ui

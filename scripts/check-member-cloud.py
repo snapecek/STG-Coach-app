@@ -37,7 +37,7 @@ try:
  else:
   expect(status==200 and accepted==club,'ověřený účet přijme pozvánku k původnímu ID hosta')
   status,profile=request('/rest/v1/rpc/my_club_member','POST',{'target_club':club});expect(status==200 and profile[0]['id']==member,'zachována identita člena');own=member
-  status,_=request('/rest/v1/rpc/accept_club_invitation','POST',{'invitation_token':inv['token']});expect(status>=400,'pozvánku nelze použít podruhé')
+  status,replayed=request('/rest/v1/rpc/accept_club_invitation','POST',{'invitation_token':inv['token']});expect(status==200 and replayed==club,'opakované přijetí stejným ověřeným účtem zachová původní klub')
  status,role=request('/rest/v1/club_roles?select=role&club_id=eq.'+club+'&user_id=eq.'+uid);expect(status==200 and role[0]['role']=='owner','přijetí nesníží existující owner roli')
  future=(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(days=2)).isoformat();eid,race=str(uuid.uuid4()),str(uuid.uuid4());events=[eid,race]
  for ident,kind in [(eid,'training'),(race,'race')]:

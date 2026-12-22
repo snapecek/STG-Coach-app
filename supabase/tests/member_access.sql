@@ -14,10 +14,15 @@ do $$begin
 end $$;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002"}',true);
 select public.accept_club_invitation(current_setting('stg.test_invite'));
+reset role;
+update public.club_invitations set accepted_at=now()-interval '1 minute' where member_id='30000000-0000-4000-8000-000000000001';
+select set_config('stg.accepted_before',(select accepted_at::text from public.club_invitations where member_id='30000000-0000-4000-8000-000000000001'),true);
+set local role authenticated;
 do $$begin
  if (select count(*) from public.my_club_member('20000000-0000-4000-8000-000000000001'))<>1 then raise exception 'FAIL own profile';end if;
  if exists(select 1 from public.members) or exists(select 1 from public.participation) or exists(select 1 from public.club_invitations) then raise exception 'FAIL member sees staff tables';end if;
- begin perform public.accept_club_invitation(current_setting('stg.test_invite'));raise exception 'FAIL reused invite';exception when raise_exception then if SQLERRM like 'FAIL%' then raise;end if;end;
+ if public.accept_club_invitation(current_setting('stg.test_invite')) is distinct from '20000000-0000-4000-8000-000000000001'::uuid then raise exception 'FAIL safe same-account replay';end if;
+ if (select id from public.my_club_member('20000000-0000-4000-8000-000000000001')) is distinct from '30000000-0000-4000-8000-000000000001'::uuid then raise exception 'FAIL original guest identity changed';end if;
  begin perform public.issue_club_invitation('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002','x@example.invalid');raise exception 'FAIL member invites';exception when insufficient_privilege then null;end;
  perform public.respond_to_club_event('20000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000002','yes');
 end $$;
@@ -36,6 +41,23 @@ reset role;
 update public.events set starts_at=now()-interval '1 day' where event_kind='training';
 set local role authenticated;
 do $$begin begin perform public.respond_to_club_event('20000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','no');raise exception 'FAIL past RSVP';exception when raise_exception then if SQLERRM like 'FAIL%' then raise;end if;end;end $$;
+-- An accepted token must remain useless to another account, and cannot restore a revoked club role.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003"}',true);
+do $$begin begin perform public.accept_club_invitation(current_setting('stg.test_invite'));raise exception 'FAIL wrong account replays';exception when raise_exception then if SQLERRM like 'FAIL%' then raise;end if;end;end $$;
+reset role;
+delete from public.club_roles where club_id='20000000-0000-4000-8000-000000000001' and user_id='10000000-0000-4000-8000-000000000002';
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002"}',true);
+do $$begin begin perform public.accept_club_invitation(current_setting('stg.test_invite'));raise exception 'FAIL replay restores removed role';exception when raise_exception then if SQLERRM like 'FAIL%' then raise;end if;end;end $$;
+reset role;
+do $$begin
+ if exists(select 1 from public.club_roles where club_id='20000000-0000-4000-8000-000000000001' and user_id='10000000-0000-4000-8000-000000000002') then raise exception 'FAIL role recreated';end if;
+ if (select accepted_at::text from public.club_invitations where member_id='30000000-0000-4000-8000-000000000001') is distinct from current_setting('stg.accepted_before') then raise exception 'FAIL accepted timestamp changed';end if;
+end $$;
+insert into public.club_roles(club_id,user_id,role) values('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','member');
+set local role authenticated;
 -- A second invitation must never merge another member history into the same account.
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001"}',true);
 select set_config('stg.duplicate',(public.issue_club_invitation('20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002','member@example.invalid')->>'token'),true);

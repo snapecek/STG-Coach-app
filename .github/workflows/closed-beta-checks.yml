@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'src/Registration.tsx'
+      - 'public/navod-clenove*'
+      - 'public/navod-clenove/**'
       - 'supabase/functions/request-beta-invite/**'
       - 'supabase/migrations/*closed_beta*'
       - 'supabase/tests/closed_beta_invite_email.sql'
@@ -32,6 +34,21 @@ jobs:
       - run: npm run test:beta-invite
       - run: npm test
       - run: npm run build
+      - name: Verify the closed-beta registration guide
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync, existsSync} from 'node:fs';
+          const html = readFileSync('dist/navod-clenove.html', 'utf8');
+          assert(html.includes('Poslat ověřovací odkaz'));
+          assert(html.includes('Samostatná veřejná registrace není'));
+          assert(!html.includes('Můžete se přihlásit sami'));
+          for (const path of ['navod-clenove.pdf','navod-clenove.png','navod-clenove/01-registrace.png','navod-clenove/02-email.png']) {
+            assert(!html.includes('/'+path), 'Stale guide link: '+path);
+            assert(!existsSync('dist/'+path), 'Stale guide asset: '+path);
+          }
+          for (const [,path] of html.matchAll(/(?:href|src)="(\/[^"]+)"/g)) assert(existsSync('dist'+path), 'Missing asset: '+path);
+          JS
       - run: npm run test:database
       - run: npx playwright install --with-deps chromium
       - name: Run fictional browser flows
